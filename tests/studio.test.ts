@@ -3,7 +3,7 @@ import test from 'node:test'
 import { Box3, Vector3 } from 'three'
 import { assets, demo, fromTemplate, initialProject, templates } from '../src/catalog'
 import { model, dispose, stats, wallPanels } from '../src/geometry'
-import { blueprint, parseProject, validate } from '../src/io'
+import { blueprint, exportGLB, parseProject, validate } from '../src/io'
 import { addOpening, addRoomWalls, area, children, duplicate, entity, get, inPolygon, localPoint, makeWall, rect, reparent, tree, validPolygon, worldBuilding, worldPos } from '../src/model'
 
 test('catalog and editable building templates have unique reusable records',()=>{
@@ -89,4 +89,33 @@ test('3D geometry uses hinged functional nodes and includes compound in property
   assert.ok(stats(individual).triangles>0)
   assert.ok(stats(individual).triangles<stats(scene).triangles)
   dispose(individual);dispose(scene)
+})
+
+test('binary GLB exports round-trip and preserve selectable functional nodes',async(t)=>{
+  class BinaryFileReader {
+    result: ArrayBuffer | null = null
+    onloadend: (()=>void) | null = null
+
+    readAsArrayBuffer(blob:Blob) {
+      void blob.arrayBuffer().then(buffer=>{
+        this.result=buffer
+        this.onloadend?.()
+      })
+    }
+  }
+  const reader=Object.getOwnPropertyDescriptor(globalThis,'FileReader')
+  Object.defineProperty(globalThis,'FileReader',{configurable:true,value:BinaryFileReader})
+  t.after(()=>{
+    if(reader)Object.defineProperty(globalThis,'FileReader',reader)
+    else Reflect.deleteProperty(globalThis,'FileReader')
+  })
+  const p=demo(),door=p.entities.find(e=>e.kind==='door')!
+  const binary=await exportGLB(p,'object',door.id)
+  const bytes=new DataView(binary)
+  assert.equal(bytes.getUint32(0,true),0x46546c67)
+  assert.equal(bytes.getUint32(4,true),2)
+  assert.equal(bytes.getUint32(8,true),binary.byteLength)
+  const data=JSON.parse(new TextDecoder().decode(new Uint8Array(binary,20,bytes.getUint32(12,true))))
+  assert.ok(data.nodes.some((entry:{name?:string})=>entry.name?.endsWith('_hinge')))
+  assert.ok(data.nodes.some((entry:{extras?:{id?:string}})=>entry.extras?.id===door.id))
 })
