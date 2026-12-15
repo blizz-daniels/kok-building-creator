@@ -4,7 +4,7 @@ export const esc=(s:unknown)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;',
 const points=(p:Point[])=>p.map(v=>v.join(',')).join(' ')
 const title=(e:Entity)=>'<title>'+esc(e.name)+'</title>'
 const nice=(n:number)=>Number(n.toFixed(2))
-export interface PlanOptions { floor?:string; room?:string; selected?:string; grid:number; zoom?:number; furniture?:boolean; dimensions?:boolean; draft?:Point[]; cursor?:Point; measurement?:Point[]; showIds?:boolean }
+export interface PlanOptions { floor?:string; room?:string; selected?:string; grid:number; zoom?:number; furniture?:boolean; dimensions?:boolean; draft?:Point[]; cursor?:Point; measurement?:Point[]; showIds?:boolean; vertices?:boolean }
 export function planSvg(p:Project,options:PlanOptions) {
   const floor=get(p,options.floor),prop=p.entities.find(e=>e.kind==='property'), target=get(p,options.room)??floor??prop
   const boundary=target?.polygon?worldPoly(p,target):[[0,0],[14,0],[14,10],[0,10]] as Point[]
@@ -66,7 +66,7 @@ export function planSvg(p:Project,options:PlanOptions) {
     markup.push(`<g class="dimension"><path d="M ${minX} ${minZ-.18} V ${top-.12} M ${maxX} ${minZ-.18} V ${top-.12} M ${minX} ${top} H ${maxX} M ${maxX+.18} ${minZ} H ${right+.15} M ${maxX+.18} ${maxZ} H ${right+.15} M ${right} ${minZ} V ${maxZ}"/><text x="${(minX+maxX)/2}" y="${top-.1}">${nice(b.width)} m</text><text transform="translate(${right+.23} ${(minZ+maxZ)/2}) rotate(90)">${nice(b.depth)} m</text></g>`)
   }
   const selected=get(p,options.selected)
-  if(selected?.polygon&&['room','floor','building','property','zone'].includes(selected.kind)&&options.showIds!==false)
+  if(selected?.polygon&&['room','floor','building','property','zone'].includes(selected.kind)&&options.showIds!==false&&options.vertices!==false)
     worldPoly(p,selected).forEach(([x,y],i)=>markup.push(`<circle class="vertex" data-vertex="${i}" cx="${x}" cy="${y}" r=".095"/>`))
   const draft=options.draft??[]
   if(draft.length)markup.push(`<polyline class="draft-line" points="${points(options.cursor?[...draft,options.cursor]:draft)}"/>${draft.map(([x,y])=>`<circle class="vertex" cx="${x}" cy="${y}" r=".1"/>`).join('')}`)

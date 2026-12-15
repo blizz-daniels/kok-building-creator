@@ -223,7 +223,7 @@ function assetIcon(category:string,shape:string){
   if(/tv|computer|laptop|phone/.test(shape))return 'monitor'
   return ({'Living room':'armchair','Bedroom':'bed-double','Bathroom':'bath','Kitchen & dining':'cooking-pot','Office & school':'case-sensitive','Retail':'package-open','Workshop':'wrench','Small objects':'box','Exterior':'trees','Utilities':'zap','Structure':'construction'} as Record<string,string>)[category]??'box'
 }
-function planOptions(){return {floor:ground()?.id,room:isolateRoom?currentRoom()?.id:undefined,selected,grid,zoom:planZoom,furniture:furnitureSymbols,dimensions:dimensionLines,draft,cursor,measurement}}
+function planOptions(){return {floor:ground()?.id,room:isolateRoom?currentRoom()?.id:undefined,selected,grid,zoom:planZoom,furniture:furnitureSymbols,dimensions:dimensionLines,vertices:activeTool==='select',draft,cursor,measurement}}
 function renderPlan(){byId('plan').innerHTML=planSvg(project,planOptions())}
 function renderOverlays(){
   const floor=ground()
@@ -829,7 +829,7 @@ app.addEventListener('change',event=>{
 })
 app.addEventListener('pointerdown',event=>{
   const target=event.target as HTMLElement, e=current()
-  if(target.dataset.vertex!==undefined&&e?.polygon&&allow(e)){event.preventDefault();vertexDrag=Number(target.dataset.vertex);dragDraft=structuredClone(e.polygon)}
+  if(activeTool==='select'&&target.dataset.vertex!==undefined&&e?.polygon&&allow(e)){event.preventDefault();vertexDrag=Number(target.dataset.vertex);dragDraft=structuredClone(e.polygon)}
 })
 app.addEventListener('pointermove',event=>{
   const svg=event.target instanceof Element?event.target.closest<SVGSVGElement>('#plan svg'):null
