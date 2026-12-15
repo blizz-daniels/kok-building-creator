@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://kings-of-kala.example/schemas/kok-building-blueprint-1.0.0.json",
+  "type": "object",
+  "required": ["format","version","buildingId","name","units","coordinateSystem","dimensions","footprint","models","floors","rooms","unitsOfOccupancy","objects","structuralComponents","utilities","navigation","interactionPoints","collisionProxies","streamingZones","metadata"],
+  "properties": {
+    "format": {"const":"kok-building-blueprint"},
+    "version": {"const":"1.0.0"},
+    "buildingId": {"type":"string","minLength":1},
+    "name": {"type":"string","minLength":1},
+    "units": {"const":"meters"},
+    "coordinateSystem": {"const":"threejs-y-up"},
+    "dimensions": {
+      "type":"object","required":["width","length","height"],
+      "properties":{"width":{"type":"number","minimum":0},"length":{"type":"number","minimum":0},"height":{"type":"number","minimum":0}}
+    },
+    "footprint":{"$ref":"#/definitions/polygon"},
+    "models":{"type":"object","additionalProperties":{"type":"string"}},
+    "floors":{"type":"array","items":{"allOf":[{"$ref":"#/definitions/entity"},{"required":["elevation","floorToFloorHeight","ceilingHeight","slabThickness","roomIds"]}]}},
+    "rooms":{"type":"array","items":{"allOf":[{"$ref":"#/definitions/entity"},{"required":["floorId","boundary","areaSquareMeters","materials","objectIds"],"properties":{"boundary":{"$ref":"#/definitions/polygon"}}}]}},
+    "unitsOfOccupancy":{"$ref":"#/definitions/entities"},
+    "objects":{"$ref":"#/definitions/entities"},
+    "structuralComponents":{"$ref":"#/definitions/entities"},
+    "utilities":{"type":"object","required":["electrical","plumbing","ventilation"],"additionalProperties":{"$ref":"#/definitions/entities"}},
+    "navigation":{"type":"object","required":["walkableRegions","connections"],"properties":{"walkableRegions":{"type":"array"},"connections":{"type":"array"}}},
+    "interactionPoints":{"type":"array","items":{"type":"object","required":["id","targetId","type","position","coordinateSpace"],"properties":{"position":{"$ref":"#/definitions/vector"}}}},
+    "collisionProxies":{"type":"array","items":{"type":"object","required":["targetId","shape","classification","size"],"properties":{"size":{"$ref":"#/definitions/vector"}}}},
+    "streamingZones":{"type":"array"},
+    "metadata":{"type":"object"}
+  },
+  "definitions":{
+    "vector":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},
+    "polygon":{"type":"array","minItems":3,"items":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number"}}},
+    "entity":{
+      "type":"object","required":["id","name","category","nodeName","parentId","coordinateSpace","transform","dimensions"],
+      "properties":{
+        "id":{"type":"string","minLength":1},"name":{"type":"string"},"parentId":{"type":["string","null"]},
+        "nodeName":{"type":"string"},"category":{"type":"string"},"coordinateSpace":{"const":"parent-local"},
+        "transform":{"type":"object","required":["position","rotationDegrees","scale"],"properties":{"position":{"$ref":"#/definitions/vector"},"rotationDegrees":{"$ref":"#/definitions/vector"},"scale":{"$ref":"#/definitions/vector"}}},
+        "dimensions":{"type":"object","required":["width","depth","height"]}
+      }
+    },
+    "entities":{"type":"array","items":{"$ref":"#/definitions/entity"}}
+  }
+}
