@@ -2,6 +2,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Box3, Vector3 } from 'three'
 import { assets, assetByName, assetEntity, buildOn, demo, fromTemplate, furnish, initialProject, roomPresets, templates } from './catalog'
 import { type Scope } from './geometry'
+import { createGameBuilding, gameBuildings, gamePackFile } from './game-assets'
 import { blueprint, download, exportGLB, list, parseProject, remove, route, save, slug, validate } from './io'
 import { addOpening, addRoomWalls, ancestor, ancestry, applyFootprint, area, bounds, checklist, children, duplicate, edges, entity, floorEntity, get, id, inPolygon, isLocked, localPoint, makeRoom, makeWall, point, rad, rect, reparent, roomTypes, tree, validPolygon, world, worldBuilding, worldPos, type Entity, type Point, type Project, type Vec } from './model'
 import { icon } from './icons'
@@ -36,7 +37,7 @@ const byId=(key:string)=>document.getElementById(key)!
 let project=demo(),floorId=project.entities.find(e=>e.kind==='floor')!.id
 let selected=project.entities.find(e=>e.name==='Living room')!.id
 let mode='Architecture', layout='3d', sidebar='tools', category='', search='', hierarchySearch='', placement='auto'
-let isolateFloor=true, isolateRoom=false, cutaway=true, exploded=false, shadows=true,night=false, density=1.4, grid=.25, display='m', planZoom=1
+let isolateFloor=false, isolateRoom=false, cutaway=false, exploded=false, shadows=true,night=false, density=1.4, grid=.25, display='m', planZoom=1
 let camera='perspective', furnitureSymbols=true, dimensionLines=true
 let activeTool='select', structureType='', pendingAsset='', draft:Point[]=[], cursor:Point|undefined, measurement:Point[]=[]
 let vertexDrag:number|null=null, dragDraft:Point[]|null=null
@@ -121,15 +122,17 @@ function useProject(next:Project,selection?:string) {
   project=next;floorId=project.entities.find(e=>e.kind==='floor')?.id??''
   selected=selection??project.entities.find(e=>e.kind==='room')?.id??floorId??project.entities[0].id
   if(!selected)selected=project.entities[0].id
-  isolateRoom=false;isolateFloor=true;undo=[];redo=[];draft=[];measurement=[];planZoom=1;activeTool='select';collapsed.clear()
-  cutaway=true;exploded=false;camera='perspective'
+  const finishedModel=project.entities.some(e=>e.kind==='building'&&(e.meta.demoRevision===2||e.meta.archetype))
+  isolateRoom=false;isolateFloor=!finishedModel;undo=[];redo=[];draft=[];measurement=[];planZoom=1;activeTool='select';collapsed.clear()
+  cutaway=!finishedModel;exploded=false;camera='perspective'
   viewport?.view(camera,projectCenter());render(true);scheduleSave()
 }
 function projectCenter():Vec {
   const floor=ground()
   if(floor?.polygon){
     const b=bounds(floor.polygon)
-    return point(world(project,floor),[(b.minX+b.maxX)/2,.17,(b.minZ+b.maxZ)/2])
+    const centerY=cutaway||isolateFloor?.17:Math.min(4,children(project,floor.parent??'').filter(e=>e.kind==='floor').length*1.15)
+    return point(world(project,floor),[(b.minX+b.maxX)/2,centerY,(b.minZ+b.maxZ)/2])
   }
   return [5,.2,4]
 }
@@ -210,8 +213,9 @@ function libraryResults(){
   const tools=`<div class="section-heading"><span>${mode.toUpperCase()} TOOLS</span></div><div class="tool-grid">${options.map(([key,name,i])=>`<button class="tool-tile ${activeTool===key?'active':''}" data-action="${key}" title="${name}">${icon(i,20)}<span>${name}</span></button>`).join('')}</div>`
   const templateCards=`<div class="section-heading template-heading"><span>BUILDING TEMPLATES</span><button data-action="new" class="link-button">View all ${icon('chevron-right',12)}</button></div>
     ${[['Traditional bungalow',0,'house','Single-storey residence'],['Modern bungalow',1,'house','Contemporary residence'],['Duplex',2,'building-2','Two-storey residence']].map(([name,index,i,description])=>`<button class="template-row" data-template="${index}"><span class="template-icon">${icon(String(i),19)}</span><span><strong>${name}</strong><small>${description}</small></span>${icon('chevron-right',14)}</button>`).join('')}`
-  const starter=`<div class="left-card"><span class="demo-symbol">${icon('layout-template',17)}</span><div><strong>Kalagun demo</strong><p>Explore a furnished two-storey apartment.</p><button class="link-button" data-action="demo">Open demo ${icon('chevron-right',13)}</button></div></div>`
-  byId('library-results').innerHTML=q||sidebar==='assets'?details:tools+(mode==='Architecture'?templateCards+starter:`
+  const starter=`<div class="left-card"><span class="demo-symbol">${icon('layout-template',17)}</span><div><strong>Kalagun demo</strong><p>Explore the finished, furnished apartment.</p><button class="link-button" data-action="demo">Open demo ${icon('chevron-right',13)}</button></div></div>`
+  const pack=`<div class="left-card"><span class="demo-symbol">${icon('package-open',17)}</span><div><strong>Game export assets</strong><button class="link-button" data-action="game-assets">Browse ${gameBuildings.length} building types ${icon('chevron-right',13)}</button></div></div>`
+  byId('library-results').innerHTML=q||sidebar==='assets'?details:tools+(mode==='Architecture'?templateCards+starter+pack:`
     <div class="section-heading"><span>QUICK ACCESS</span></div>${button('Browse assets','sidebar-assets','library','wide-button')}${mode==='Interior'?button('Room presets','furnish','sparkles','wide-button'):''}
     ${mode==='Gameplay'?button('Export blueprint','export','file-json','wide-button'):''}`)
 }
@@ -343,11 +347,22 @@ function showFloors(){
   showModal('Manage floors',b?`<div class="modal-list">${floors.map(f=>`<div class="saved-row"><button data-floor="${f.id}">${icon('layers',19)}<span><strong>${esc(f.name)}</strong><small>${length(f.position[1])} elevation · ${esc(f.meta.construction)}</small></span></button>${iconButton('arrow-up','Move floor up','floor-up:'+f.id)}${iconButton('arrow-down','Move floor down','floor-down:'+f.id)}${iconButton('copy','Duplicate floor','floor-copy:'+f.id)}${iconButton('eye','Toggle floor visibility','floor-hide:'+f.id)}${iconButton(f.locked?'lock':'lock-open','Toggle floor lock','floor-lock:'+f.id)}${iconButton('trash-2','Delete floor','floor-delete:'+f.id)}</div>`).join('')}</div>
     <div class="modal-buttons">${button('Add basement','basement','arrow-down')}${button('Add floor above','add-floor','plus','primary')}</div>`:`<p>Create a building footprint to add floors.</p>${button('Draw a footprint','footprint','square-dashed','primary')}`)
 }
+function gamePackLink(){
+  return `<a class="button export-option game-pack-link" href="./${gamePackFile}" download>${icon('download')} Download game asset pack (.zip)</a>`
+}
+function showGameAssets(){
+  const groups=[...new Set(gameBuildings.map(spec=>spec.category))]
+  showModal('Game export assets',`<p>Open a building as an editable project, or download the pack with GLB models and KoK blueprints.</p>
+    ${import.meta.env.PROD?gamePackLink():''}
+    ${groups.map(category=>`<h3>${esc(category)}</h3><div class="template-picker">${gameBuildings.filter(spec=>spec.category===category).map(spec=>
+      `<button data-game-building="${spec.key}"><span>${icon(spec.dimensions[2]>1?'building-2':'house',22)}</span><strong>${esc(spec.name)}</strong><small>${spec.dimensions[2]} ${spec.dimensions[2]===1?'floor':'floors'} · ${esc(spec.roof)} roof</small></button>`).join('')}</div>`).join('')}`,true)
+}
 function showExport(){
   showModal('Export building assets',`<label class="field"><span>Model scope</span><select id="scope">${selectOptions(['property','building','exterior','floor','room','furniture','object','prefab'],currentRoom()?'building':'property')}</select></label>
   <label class="field"><span>Detail profile</span><select id="export-profile">${selectOptions(['standard','background','hero'],String(currentBuilding()?.meta.profile??'standard'))}</select></label>
   <div class="export-list">
     ${button('Download binary GLB','export-glb','box','export-option')}${button('Download KoK blueprint JSON','export-json','file-json','export-option')}${button('Download SVG floor plan','export-svg','grid-2x2','export-option')}${button('Download portable project bundle','export-project','folder','export-option')}
+    ${import.meta.env.PROD?gamePackLink():''}
   </div><p class="field-note">GLB files are reimported in a separate preview scene before download. Project bundles include custom GLB assets.</p><div id="export-feedback" aria-live="polite"></div>`)
 }
 function settings(){
@@ -623,7 +638,7 @@ async function changes(action:string){
     case 'plan-out':planZoom=Math.max(.45,planZoom/1.2);renderPlan();renderOverlays();break
     case 'cutaway':cutaway=!cutaway;render(true);break
     case 'isolate-floor':isolateFloor=!isolateFloor;render(true);break
-    case 'isolate-room':if(currentRoom()){isolateRoom=!isolateRoom;isolateFloor=true;render(true)}break
+    case 'isolate-room':if(currentRoom()){isolateRoom=!isolateRoom;isolateFloor=true;cutaway=true;render(true)}break
     case 'visibility':showModal('Workspace visibility',`<div class="dialog-options">${['roof','ceiling','exterior','partition','asset','utility','marker'].map(k=>button((hidden.has(k)?'Show ':'Hide ')+({asset:'furniture',exterior:'exterior walls',partition:'partitions'}[k]??k),'hide-kind:'+k,hidden.has(k)?'eye':'eye-off')).join('')}${button(exploded?'Collapse floors':'Explode floors','explode','layers')}${button(cutaway?'Disable cutaway':'Enable cutaway','cutaway','box-select')}</div>`);break
     case 'hide-kind':if(hidden.has(arg))hidden.delete(arg);else hidden.add(arg);render(true);await changes('visibility');break
     case 'explode':exploded=!exploded;isolateFloor=false;render(true);await changes('visibility');break
@@ -741,6 +756,7 @@ async function changes(action:string){
     case 'pick-project':case 'pick-world':case 'pick-glb':case 'pick-ref':
       file.value='';file.accept=/glb|ref/.test(key)?'.glb':'.json';fileAction=key;file.click();break
     case 'export':showExport();break
+    case 'game-assets':showGameAssets();break
     case 'export-project':download(slug(project.name)+'.kok-project.json',JSON.stringify(project,null,2),'application/json');toast('Project bundle downloaded');break
     case 'export-svg':download(slug(floor?.name??project.name)+'.svg',planSvg(project,{floor:floor?.id,grid,furniture:furnitureSymbols,dimensions:true,showIds:false}),'image/svg+xml');toast('SVG floor plan downloaded');break
     case 'export-json':{
@@ -786,6 +802,11 @@ app.addEventListener('click',async event=>{
   }
   if(control?.dataset.mode){setMode(control.dataset.mode);return}
   if(control?.dataset.layout){layout=control.dataset.layout;if(layout!=='plan'&&!viewport){layout='plan';toast('WebGL is unavailable in this browser.',true)}render();return}
+  if(control?.dataset.gameBuilding){
+    const spec=gameBuildings.find(item=>item.key===control.dataset.gameBuilding)
+    if(spec){close();useProject(createGameBuilding(spec));toast(spec.name+' opened')}
+    return
+  }
   if(control?.dataset.template!==undefined){close();useProject(fromTemplate(Number(control.dataset.template)));toast('Building template opened');return}
   if(control?.dataset.asset){startAsset(control.dataset.asset);return}
   if(control?.dataset.structure){const [key,type]=control.dataset.structure.split(':');close();setTool(key,type);return}
@@ -818,7 +839,7 @@ app.addEventListener('change',event=>{
   const input=event.target as HTMLInputElement|HTMLSelectElement
   if(input.dataset.edit){const e=current();if(e)edit(e,input);return}
   if(input.id==='choose-floor'){
-    floorId=input.value;selected=floorId||property().id;isolateRoom=false;isolateFloor=Boolean(floorId);planZoom=1
+    floorId=input.value;selected=floorId||property().id;isolateRoom=false;isolateFloor=Boolean(floorId);cutaway=isolateFloor;planZoom=1
     viewport?.view(camera,projectCenter());render(true)
   }
   if(input.id==='asset-category'){category=input.value==='All in mode'?'':input.value;libraryResults()}

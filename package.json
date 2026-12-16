@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && tsx scripts/pack-game-assets.ts",
     "preview": "vite preview",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "assets:export": "tsx scripts/export-game-assets.ts"
   },
   "dependencies": {
     "ajv": "8.18.0",

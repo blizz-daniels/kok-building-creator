@@ -98,7 +98,7 @@ function opening(build:Build,g:T.Group,e:Entity) {
     if(/double/.test(e.type)) box(center,h/2,d*.39,.027,h*.95,.025,dark,pivot)
   }
 }
-function roof(build:Build,g:T.Group,e:Entity,m:T.Material) {
+function roof(build:Build,g:T.Group,e:Entity,m:T.MeshStandardMaterial) {
   const p=e.polygon
   if(!p?.length)return
   const b=bounds(p),over=Number(e.meta.overhang??.3)
@@ -115,7 +115,9 @@ function roof(build:Build,g:T.Group,e:Entity,m:T.Material) {
   }
   const q=[new T.Vector3(x0,0,z0),new T.Vector3(x1,0,z0),new T.Vector3(x1,0,z1),new T.Vector3(x0,0,z1)]
   const verts:number[]=[]
-  const tri=(a:T.Vector3,b:T.Vector3,c:T.Vector3)=>verts.push(...a.toArray(),...b.toArray(),...c.toArray())
+  const tri=(a:T.Vector3,b:T.Vector3,c:T.Vector3)=>{
+    if(a.distanceToSquared(b)>1e-10&&b.distanceToSquared(c)>1e-10&&c.distanceToSquared(a)>1e-10)verts.push(...a.toArray(),...b.toArray(),...c.toArray())
+  }
   const quad=(a:T.Vector3,b:T.Vector3,c:T.Vector3,d:T.Vector3)=>{tri(a,b,c);tri(a,c,d)}
   if(/shed|partial/.test(e.type)) {
     q[0].y=q[1].y=h;quad(q[0],q[3],q[2],q[1])
@@ -128,6 +130,20 @@ function roof(build:Build,g:T.Group,e:Entity,m:T.Material) {
     const a=new T.Vector3(x0+inset,h,cz),b=new T.Vector3(x1-inset,h,cz)
     quad(q[0],a,b,q[1]);quad(q[3],q[2],b,a)
     tri(q[0],q[3],a);tri(q[1],b,q[2])
+    if(e.meta.seams){
+      const raised=m.clone();raised.color.multiplyScalar(.84)
+      const addSeams=(start:T.Vector3,end:T.Vector3,peakStart:T.Vector3,peakEnd:T.Vector3)=>{
+        const count=Math.max(1,Math.min(56,Math.floor(start.distanceTo(end)/.46)))
+        for(let i=1;i<count;i++){
+          const t=i/count, low=start.clone().lerp(end,t), high=peakStart.clone().lerp(peakEnd,t)
+          const center=low.clone().lerp(high,.5),direction=high.clone().sub(low)
+          const seam=build.mesh(g,unitBox,raised,center.x,center.y+.025,center.z,.035,.042,direction.length())
+          seam.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),direction.normalize())
+        }
+      }
+      addSeams(q[0],q[1],a,b);addSeams(q[3],q[2],a,b)
+      if(inset>0){addSeams(q[0],q[3],a,a);addSeams(q[1],q[2],b,b)}
+    }
   }
   const geometry=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(verts,3))
   geometry.computeVertexNormals()
@@ -388,6 +404,21 @@ function furniture(build:Build,g:T.Group,e:Entity,m:T.Material) {
   }
 }
 
+export function floorOpenings(p:Project,e:Entity):Point[][] {
+  const floor=ancestor(p,e,'floor')
+  if(!floor||!e.polygon||!floor.parent)return []
+  const below=children(p,floor.parent).filter(f=>f.kind==='floor'&&f.position[1]<floor.position[1]).sort((a,b)=>b.position[1]-a.position[1])[0]
+  if(!below)return []
+  return children(p,below.id).filter(v=>v.kind==='stair'&&(!v.meta.targetFloor||v.meta.targetFloor===floor.id)).flatMap(s=>{
+    const transform=world(p,e).invert().multiply(world(p,s))
+    const hole=[[-.56,-.27],[.56,-.27],[.56,.52],[-.56,.52]].map(([x,z])=>{
+      const q=point(transform,[x*s.size[0],0,z*s.size[2]])
+      return [q[0],q[2]] as Point
+    })
+    return hole.every(v=>inPolygon(v,e.polygon!))?[hole]:[]
+  })
+}
+
 export async function model(p:Project, options:RenderOptions={}) {
   const build=new Build(), root=new T.Group()
   root.name='KoK_Building'; root.userData={format:'kok-building-blueprint',units:'meters',coordinateSystem:'threejs-y-up'}
@@ -460,27 +491,17 @@ export async function model(p:Project, options:RenderOptions={}) {
     } else if(e.kind==='property'||e.kind==='room'||e.kind==='floor'||e.kind==='slab'||e.kind==='ceiling'||e.kind==='zone') {
       if(!e.polygon || (options.editor&&options.cutaway&&e.kind==='ceiling'))continue
       const parentFloor=ancestor(p,e,'floor')
-      const holes:Point[][]=[]
-      if(e.kind==='floor'&&parent){
-        const below=children(p,parent.id).filter(f=>f.kind==='floor'&&f.position[1]<e.position[1]).sort((a,b)=>b.position[1]-a.position[1])[0]
-        if(below) for(const s of children(p,below.id).filter(v=>v.kind==='stair')){
-          const transform=world(p,e).invert().multiply(world(p,s))
-          const hole=[[-.48,-.26],[.48,-.26],[.48,.49],[-.48,.49]].map(([x,z])=>{
-            const q=point(transform,[x*s.size[0],0,z*s.size[2]]);return [q[0],q[2]] as Point
-          })
-          if(hole.every(v=>inPolygon(v,e.polygon!)))holes.push(hole)
-        }
-      }
+      const holes=e.kind==='floor'||e.kind==='room'?floorOpenings(p,e):[]
       const thickness=e.kind==='floor'?Number(e.meta.slab??.2):e.kind==='property'?.12:e.kind==='room'?.033:e.size[1]
       polygonMesh(build,g,e.polygon,e.kind==='property'?-.175:e.kind==='room'?.026:0,thickness,m,holes)
-      if(e.kind==='room'&&parentFloor&&options.editor&&e.meta.floorMaterial==='ceramic tile'){
+      if(e.kind==='room'&&parentFloor&&options.editor&&e.meta.floorMaterial==='ceramic tile'&&!holes.length){
         const b=bounds(e.polygon), tile=build.material('#bda994')
         const tileBox=(x:number,z:number,w:number,d:number)=>{if(inPolygon([x-w/2,z-d/2],e.polygon!)&&inPolygon([x+w/2,z+d/2],e.polygon!))build.mesh(g,unitBox,tile,x,.027,z,w,.001,d)}
         for(let x=b.minX+.4;x<b.maxX;x+=.4)tileBox(x,(b.minZ+b.maxZ)/2,.008,b.depth-.055)
         for(let z=b.minZ+.4;z<b.maxZ;z+=.4)tileBox((b.minX+b.maxX)/2,z,b.width-.055,.008)
       }
     } else if(e.kind==='window'||e.kind==='door')opening(build,g,e)
-    else if(e.kind==='roof'&&!(options.editor&&options.cutaway))roof(build,g,e,m)
+    else if(e.kind==='roof'&&!(options.editor&&(options.cutaway||options.floor)))roof(build,g,e,m)
     else if(e.kind==='stair'){stair(build,g,e,m);const anchor=new T.Group();anchor.name=g.name+'_navigation_top';anchor.position.set(0,e.size[1],e.size[2]/2);g.add(anchor)}
     else if(e.kind==='marker'){if(options.editor)build.mesh(g,cone,m,0,e.size[1]/2,0,e.size[0],e.size[1],e.size[2])}
     else if(e.kind==='asset'||e.kind==='utility'){

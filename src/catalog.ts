@@ -1,4 +1,4 @@
-import { addOpening, addRoomWalls, bounds, children, entity, floorEntity, id, inPolygon, makeRoom, makeWall, rect, type Entity, type Point, type Project, type Vec } from './model'
+import { addOpening, addRoomWalls, bounds, children, entity, floorEntity, id, inPolygon, makeRoom, makeWall, openingAt, rect, type Entity, type Point, type Project, type Vec } from './model'
 
 export interface Asset { name:string; category:string; shape:string; size:Vec; color:string; interaction?:string }
 function catalog(category:string, source:string):Asset[] {
@@ -345,12 +345,13 @@ export function demo():Project {
   const yard=p.entities[0]
   yard.name='Kalagun compound'; yard.polygon=rect(18,15,-3,-2); yard.size=[18,.15,15];yard.color='#b6b494'
   const {building,floor}=buildOn(p,'Communal apartment',rect(12,8.5))
-  building.meta.construction='partially-completed'
+  building.meta.demoRevision=2
   const top=floorEntity(building,'Upper floor',3.13,rect(10.6,7.35,.7,.5))
-  top.meta.construction='partially-completed';top.meta.occupancy='vacant'
+  top.meta.occupancy='ready'
   p.entities.push(top)
   const walls=shell(p,floor,floor.polygon!,'#c6af89')
-  install(p,walls[2],'door',9.2,'Metal security door').meta.locked=false
+  install(p,walls[2],'door',9.2,'Metal security door')
+  install(p,walls[2],'door',4.75,'Metal security door').name='Main entrance door'
   for(const [i,offset] of [[0,2.45],[0,7.3],[1,2.28],[1,6.8],[2,2.4],[2,6.9],[3,2.15],[3,6.2]]) install(p,walls[i],'window',offset,'Louvered window')
   const unit=entity('unit','Apartment A',floor.id,{polygon:floor.polygon,meta:{occupancy:'occupied',ownership:'private',access:'resident'}})
   p.entities.push(unit)
@@ -382,21 +383,37 @@ export function demo():Project {
   add(p,'Woven rug',living.id,2.23,6.52)
   const stand=add(p,'Television stand',living.id,2.14,4.92);add(p,'Television',stand.id,0,0,0,.42)
   add(p,'Standing fan',living.id,4.51,7.81);add(p,'Extension cord',living.id,3.24,5.25)
-  add(p,'Curtains',living.id,2.45,8.36,0,1)
-  add(p,'Armchair',living.id,.64,6.19,90);add(p,'Potted plant',entry.id,7.84,7.77)
+  add(p,'Curtains',living.id,.13,6.35,90,1)
+  add(p,'Armchair',living.id,.64,6.19,90);add(p,'Potted plant',entry.id,8.35,7.98)
   add(p,'Walk-in shower',bath.id,11.3,5.2);add(p,'Pedestal washbasin',bath.id,9.76,4.91)
   add(p,'Bucket',bath.id,10.27,6.27);add(p,'Toilet',toilet.id,11.12,7.69,180)
   add(p,'Wall light',living.id,4.95,7.99,90,1.9);add(p,'Light switch',entry.id,6.15,8.32,180,1.12)
   p.entities.push(entity('stair','Concrete stair',floor.id,{type:'straight',size:[1,3.13,3.1],position:[7.92,0,6.36],rotation:[0,180,0],color:'#a29d8c',meta:{steps:17,handrail:true,targetFloor:top.id,collision:'static'}}))
-  shell(p,top,[[.7,.5],[11.3,.5],[11.3,7.85],[.7,7.85]],'#ac9f88',true)
-  p.entities.push(makeWall(top.id,[4,.5],[4,3.55],1.65,.19,'unfinished partition'))
-  for(const [x,z] of [[.88,.67],[10.99,.67],[.88,7.64],[10.99,7.64],[5.15,.66],[6.1,7.64]]) {
-    const post=add(p,'Concrete column',top.id,x,z);post.size[1]=1.56
-    add(p,'Reinforcement bars',post.id,0,0,0,1.56)
+  const upperWalls=shell(p,top,top.polygon!,'#d3bc97')
+  const apartment=entity('unit','Apartment B',top.id,{polygon:top.polygon,meta:{occupancy:'available',ownership:'private',access:'resident'}})
+  p.entities.push(apartment)
+  const [upperBedroom,guestBedroom,upperBath,landing,upperLiving,upperKitchen]=placeRooms(p,top,[
+    ['Bedroom',.7,.5,3.55,3.15],['Guest bedroom',4.25,.5,3.5,3.15],['Bathroom',7.75,.5,3.55,3.15],
+    ['Entrance hall',6.25,3.65,3.25,4.2],['Living room',.7,3.65,5.55,4.2],['Kitchen',9.5,3.65,1.8,4.2]
+  ],apartment)
+  landing.name='Upper stair landing'
+  for(const [x,z] of [[2.6,3.65],[5.25,3.65],[6.9,3.65],[8.6,3.65],[6.25,5.8],[9.5,6.2]])openingAt(p,top,[x,z],'door')
+  for(const [i,offset] of [[0,1.55],[0,5.15],[0,8.84],[1,1.8],[1,5.85],[2,2.58],[2,7.84],[3,2.25],[3,5.65]])
+    install(p,upperWalls[i],'window',offset,'Louvered window')
+  add(p,'Double bed',upperBedroom.id,2.1,1.66);add(p,'Wardrobe',upperBedroom.id,3.65,1.03)
+  add(p,'Single bed',guestBedroom.id,5.35,1.75);add(p,'Bedside cabinet',guestBedroom.id,6.53,1.15)
+  add(p,'Toilet',upperBath.id,10.57,1.2);add(p,'Pedestal washbasin',upperBath.id,8.45,1.0)
+  add(p,'Two-seater couch',upperLiving.id,3.6,7.23,180);add(p,'Coffee table',upperLiving.id,3.57,6.07)
+  add(p,'Kitchen counter',upperKitchen.id,10.37,4.08);add(p,'Refrigerator',upperKitchen.id,10.81,7.13,90)
+  const eaves=top.position[1]+Number(top.meta.ceiling)
+  p.entities.push(entity('roof','Standing-seam hip roof',building.id,{type:'hip',polygon:top.polygon,size:[10.6,1.68,7.35],position:[0,eaves,0],
+    color:'#645447',metallic:.28,roughness:.56,meta:{overhang:.45,pitch:24,collision:'static',seams:true,construction:'completed'}}))
+  const shoulders=[rect(12,.5),rect(12,.65,0,7.85),rect(.7,7.35,0,.5),rect(.7,7.35,11.3,.5)]
+  for(const polygon of shoulders){
+    const b=bounds(polygon)
+    p.entities.push(entity('roof','Lower roof edging',building.id,{type:'flat',polygon,size:[b.width,.18,b.depth],position:[0,2.95,0],
+      color:'#ad9b7d',meta:{overhang:0,collision:'static',construction:'completed'}}))
   }
-  add(p,'Cement bags',top.id,9.44,2);add(p,'Pallet',top.id,8.96,2.72);add(p,'Scaffolding',top.id,2.01,1.52)
-  const roof=entity('roof','Corrugated lean-to',building.id,{type:'partial',polygon:rect(4.7,2.7,.7,.5),size:[4.7,.63,2.7],position:[0,5.73,0],color:'#676d5d',meta:{overhang:.22,pitch:13}})
-  p.entities.push(roof)
   add(p,'Driveway',yard.id,7.5,10.6);add(p,'Veranda',floor.id,2.65,9.08);add(p,'Canopy',floor.id,2.65,8.99,0,2.55)
   add(p,'Generator',yard.id,12.84,7.28);add(p,'Water tower',yard.id,13.26,1.15)
   add(p,'Compound gate',yard.id,7.58,12.48);add(p,'Garden bench',yard.id,.05,10.77,17)
@@ -405,7 +422,7 @@ export function demo():Project {
   add(p,'Security light',yard.id,12.04,8.39,0,2.13)
   for(let i=0;i<5;i++) add(p,'Compound wall',yard.id,-2.89,-.43+i*3,90)
   for(const x of [-1.4,1.6,4.6,10.55,13.55]) add(p,'Compound wall',yard.id,x,12.48)
-  for(const [name,parent,position] of [['Building entrance',entry.id,[2.8,0,8.03]],['Sitting position',couch.id,[0,.42,.11]],['Player spawn',entry.id,[7.24,0,7.62]]] as [string,string,Vec][]) {
+  for(const [name,parent,position] of [['Building entrance',entry.id,[7.25,0,8.03]],['Sitting position',couch.id,[0,.42,.11]],['Player spawn',entry.id,[7.24,0,7.62]]] as [string,string,Vec][]) {
     p.entities.push(entity('marker',name,parent,{type:name.toLowerCase().replaceAll(' ','-'),position,size:[.2,.25,.2],color:'#e38c51',meta:{enabled:true}}))
   }
   return p

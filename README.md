@@ -1,6 +1,6 @@
 # KoK Building Creator
 
-A browser-based architectural and furnishing studio for Kings of Kala. Open the editable Kalagun demo to explore Charles and Reggie’s ground-floor apartment, the unfinished upper floor and the shared compound. Start from a blank property or one of sixteen editable templates.
+A browser-based architectural and furnishing studio for Kings of Kala. Open the editable Kalagun demo to explore Charles and Reggie’s ground-floor apartment, the finished and furnished upper floor and the shared compound. Start from a blank property or one of sixteen editable templates.
 
 ## Run locally
 
@@ -35,6 +35,12 @@ The view menu provides orbit, orthographic, directional and walkthrough views. U
 - `src/viewport.ts` manages camera interaction, ray picking and the WebGL preview.
 - `src/io.ts` implements project storage, validation, navigation metadata, blueprint serialization and GLB export with reimport checks.
 - `src/blueprint.schema.json` is the versioned building blueprint JSON Schema.
+
+## Game export pack
+
+Open **Game export assets** in the Build Library to load any of the 20 generated building types as an editable project. Download the full ZIP from the **Export** menu on the deployed site, or open [game export asset](game%20export%20asset/) in the repository. The pack includes verified GLB models, companion KoK blueprints, editable projects and a manifest. The finished Kalagun property is included as a bonus.
+
+Regenerate the pack with `npm run assets:export`. Pass a seed with `npm run assets:export -- 310519` for reproducible layouts. The production build packages the folder at `dist/game-export-asset.zip`.
 
 ## Asset preparation
 

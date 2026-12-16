@@ -131,6 +131,16 @@ export function addOpening(wall: Entity,kind: 'door'|'window',center: number,typ
     color:kind==='door'?'#825235':'#526770',meta:{hinge:'left',angle:85,slide:/slid|louver/i.test(type),open:false,locked:false,frame:.055,interaction:kind==='door'?'open-door':'open-window'}
   })
 }
+export function openingAt(p:Project,floor:Entity,position:Point,kind:'door'|'window',type?:string) {
+  for(const wall of children(p,floor.id).filter(e=>e.kind==='wall')){
+    const [x,,z]=point(matrix(wall).invert(),[position[0],0,position[1]])
+    if(Math.abs(z)>.001||x<.3||x>wall.size[0]-.3)continue
+    const opening=addOpening(wall,kind,x,type)
+    p.entities.push(opening)
+    return opening
+  }
+  throw Error(`No wall at ${position.join(', ')} on ${floor.name} for ${kind}`)
+}
 export const roomTypes = 'Living room|Bedroom|Master bedroom|Children’s bedroom|Guest bedroom|Kitchen|Dining room|Bathroom|Toilet|Laundry room|Pantry|Study|Home office|Storage room|Balcony|Corridor|Entrance hall|Garage|Provision store|Supermarket section|Restaurant dining area|Commercial kitchen|Pharmacy|Electronics shop|Reception|Office|Conference room|Retail showroom|Mechanic workshop|Storage warehouse|Security room|Classroom|Computer laboratory|Science laboratory|Library|Hospital ward|Consultation room|Waiting room|Staff room|Assembly hall|Production room|Equipment room|Generator room|Loading area|Maintenance room|Industrial storage area'.split('|')
 export const checklist = ['Dimensions and architecture','Room purpose','Primary furniture','Secondary furniture','Appliances and electronics','Lighting and utilities','Decorations and textiles','Small objects','Interactions','Room validation']
 export const makeRoom = (floor: Entity,polygon: Point[],type: string,parent=floor.id) => entity('room',type,parent,{

@@ -3,7 +3,7 @@ import { AnimationClip, OrthographicCamera, Scene } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import schema from './blueprint.schema.json'
-import { assetAnimations, dispose, model, stats, wallPanels, type Scope } from './geometry'
+import { assetAnimations, dispose, floorOpenings, model, stats, wallPanels, type Scope } from './geometry'
 import { ancestor, ancestry, area, bounds, children, edges, get, inPolygon, localPoint, tree, validPolygon, worldPos, type Entity, type Point, type Project } from './model'
 
 const blueprintValidation=new Ajv({strict:false}).compile(schema)
@@ -160,7 +160,8 @@ export function blueprint(p:Project, selected?:string, modelFiles?:Record<string
     })),
     collisionProxies:subset.filter(e=>e.meta.collision&&e.meta.collision!=='none'||['wall','floor','door'].includes(e.kind)).map(e=>({
       targetId:e.id,shape:e.kind==='wall'?'combined':String(e.meta.proxy??'box'),classification:String(e.meta.collision??'static'),size:e.size,coordinateSpace:'parent-local',
-      ...(e.kind==='wall'?{panels:wallPanels(e,children(p,e.id).filter(v=>v.kind==='door'||v.kind==='window'))}:{})})),
+      ...(e.kind==='wall'?{panels:wallPanels(e,children(p,e.id).filter(v=>v.kind==='door'||v.kind==='window'))}:{}),
+      ...(e.kind==='floor'?{footprint:e.polygon,openings:floorOpenings(p,e),thickness:e.meta.slab}:{})})),
     streamingZones:subset.filter(e=>e.meta.streaming||e.kind==='zone').map(e=>({id:e.id,parentId:e.parent,type:e.kind,boundary:e.polygon,coordinateSpace:'parent-local'})),
     metadata:{projectName:p.name,district:p.entities[0].meta.district,sourceEntityId:building.id,parentId:building.parent,...building.meta}
   }

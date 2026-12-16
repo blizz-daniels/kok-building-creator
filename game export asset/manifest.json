@@ -1,0 +1,343 @@
+{
+  "format": "kok-building-asset-pack",
+  "version": "1.0.0",
+  "seed": 310519,
+  "buildings": [
+    {
+      "key": "garden-cottage",
+      "name": "Garden Cottage",
+      "category": "Residential",
+      "floors": 1,
+      "dimensions": {
+        "width": 7.75,
+        "length": 8,
+        "height": 3.8099999999999996
+      },
+      "files": {
+        "model": "garden-cottage/garden-cottage.glb",
+        "blueprint": "garden-cottage/garden-cottage.kok-building.json",
+        "project": "garden-cottage/garden-cottage.kok-project.json"
+      }
+    },
+    {
+      "key": "canal-townhouse",
+      "name": "Canal Townhouse",
+      "category": "Residential",
+      "floors": 3,
+      "dimensions": {
+        "width": 7.25,
+        "length": 12.25,
+        "height": 8.870000000000001
+      },
+      "files": {
+        "model": "canal-townhouse/canal-townhouse.glb",
+        "blueprint": "canal-townhouse/canal-townhouse.kok-building.json",
+        "project": "canal-townhouse/canal-townhouse.kok-project.json"
+      }
+    },
+    {
+      "key": "hillside-lodge",
+      "name": "Hillside Lodge",
+      "category": "Residential",
+      "floors": 2,
+      "dimensions": {
+        "width": 14.5,
+        "length": 9.75,
+        "height": 7.83
+      },
+      "files": {
+        "model": "hillside-lodge/hillside-lodge.glb",
+        "blueprint": "hillside-lodge/hillside-lodge.kok-building.json",
+        "project": "hillside-lodge/hillside-lodge.kok-project.json"
+      }
+    },
+    {
+      "key": "boarding-house",
+      "name": "Boarding House",
+      "category": "Residential",
+      "floors": 3,
+      "dimensions": {
+        "width": 13.75,
+        "length": 9.25,
+        "height": 10.4
+      },
+      "files": {
+        "model": "boarding-house/boarding-house.glb",
+        "blueprint": "boarding-house/boarding-house.kok-building.json",
+        "project": "boarding-house/boarding-house.kok-project.json"
+      }
+    },
+    {
+      "key": "market-bakery",
+      "name": "Market Bakery",
+      "category": "Commercial",
+      "floors": 1,
+      "dimensions": {
+        "width": 10,
+        "length": 8.5,
+        "height": 4.36
+      },
+      "files": {
+        "model": "market-bakery/market-bakery.glb",
+        "blueprint": "market-bakery/market-bakery.kok-building.json",
+        "project": "market-bakery/market-bakery.kok-project.json"
+      }
+    },
+    {
+      "key": "corner-grocer",
+      "name": "Corner Grocer",
+      "category": "Commercial",
+      "floors": 1,
+      "dimensions": {
+        "width": 10.75,
+        "length": 8,
+        "height": 4.71
+      },
+      "files": {
+        "model": "corner-grocer/corner-grocer.glb",
+        "blueprint": "corner-grocer/corner-grocer.kok-building.json",
+        "project": "corner-grocer/corner-grocer.kok-project.json"
+      }
+    },
+    {
+      "key": "fashion-atelier",
+      "name": "Fashion Atelier",
+      "category": "Commercial",
+      "floors": 2,
+      "dimensions": {
+        "width": 8.5,
+        "length": 10.25,
+        "height": 6.32
+      },
+      "files": {
+        "model": "fashion-atelier/fashion-atelier.glb",
+        "blueprint": "fashion-atelier/fashion-atelier.kok-building.json",
+        "project": "fashion-atelier/fashion-atelier.kok-project.json"
+      }
+    },
+    {
+      "key": "riverside-cafe",
+      "name": "Riverside Café",
+      "category": "Commercial",
+      "floors": 1,
+      "dimensions": {
+        "width": 11.75,
+        "length": 8.75,
+        "height": 4.949999999999999
+      },
+      "files": {
+        "model": "riverside-cafe/riverside-cafe.glb",
+        "blueprint": "riverside-cafe/riverside-cafe.kok-building.json",
+        "project": "riverside-cafe/riverside-cafe.kok-project.json"
+      }
+    },
+    {
+      "key": "postal-depot",
+      "name": "Postal Depot",
+      "category": "Civic",
+      "floors": 1,
+      "dimensions": {
+        "width": 14.25,
+        "length": 11.25,
+        "height": 4.82
+      },
+      "files": {
+        "model": "postal-depot/postal-depot.glb",
+        "blueprint": "postal-depot/postal-depot.kok-building.json",
+        "project": "postal-depot/postal-depot.kok-project.json"
+      }
+    },
+    {
+      "key": "district-library",
+      "name": "District Library",
+      "category": "Civic",
+      "floors": 2,
+      "dimensions": {
+        "width": 15.5,
+        "length": 12.25,
+        "height": 8.530000000000001
+      },
+      "files": {
+        "model": "district-library/district-library.glb",
+        "blueprint": "district-library/district-library.kok-building.json",
+        "project": "district-library/district-library.kok-project.json"
+      }
+    },
+    {
+      "key": "neighborhood-clinic",
+      "name": "Neighborhood Clinic",
+      "category": "Civic",
+      "floors": 1,
+      "dimensions": {
+        "width": 12.75,
+        "length": 11,
+        "height": 4.67
+      },
+      "files": {
+        "model": "neighborhood-clinic/neighborhood-clinic.glb",
+        "blueprint": "neighborhood-clinic/neighborhood-clinic.kok-building.json",
+        "project": "neighborhood-clinic/neighborhood-clinic.kok-project.json"
+      }
+    },
+    {
+      "key": "vocational-school",
+      "name": "Vocational School",
+      "category": "Civic",
+      "floors": 2,
+      "dimensions": {
+        "width": 19.25,
+        "length": 10.75,
+        "height": 8.26
+      },
+      "files": {
+        "model": "vocational-school/vocational-school.glb",
+        "blueprint": "vocational-school/vocational-school.kok-building.json",
+        "project": "vocational-school/vocational-school.kok-project.json"
+      }
+    },
+    {
+      "key": "municipal-annex",
+      "name": "Municipal Annex",
+      "category": "Civic",
+      "floors": 3,
+      "dimensions": {
+        "width": 12.5,
+        "length": 9.5,
+        "height": 9.620000000000001
+      },
+      "files": {
+        "model": "municipal-annex/municipal-annex.glb",
+        "blueprint": "municipal-annex/municipal-annex.kok-building.json",
+        "project": "municipal-annex/municipal-annex.kok-project.json"
+      }
+    },
+    {
+      "key": "artists-studio",
+      "name": "Artists’ Studio",
+      "category": "Culture",
+      "floors": 1,
+      "dimensions": {
+        "width": 9,
+        "length": 8.5,
+        "height": 4.66
+      },
+      "files": {
+        "model": "artists-studio/artists-studio.glb",
+        "blueprint": "artists-studio/artists-studio.kok-building.json",
+        "project": "artists-studio/artists-studio.kok-project.json"
+      }
+    },
+    {
+      "key": "music-rehearsal-hall",
+      "name": "Music Rehearsal Hall",
+      "category": "Culture",
+      "floors": 1,
+      "dimensions": {
+        "width": 13,
+        "length": 13.75,
+        "height": 5.93
+      },
+      "files": {
+        "model": "music-rehearsal-hall/music-rehearsal-hall.glb",
+        "blueprint": "music-rehearsal-hall/music-rehearsal-hall.kok-building.json",
+        "project": "music-rehearsal-hall/music-rehearsal-hall.kok-project.json"
+      }
+    },
+    {
+      "key": "sports-pavilion",
+      "name": "Sports Pavilion",
+      "category": "Culture",
+      "floors": 1,
+      "dimensions": {
+        "width": 15.25,
+        "length": 7.75,
+        "height": 3.3200000000000003
+      },
+      "files": {
+        "model": "sports-pavilion/sports-pavilion.glb",
+        "blueprint": "sports-pavilion/sports-pavilion.kok-building.json",
+        "project": "sports-pavilion/sports-pavilion.kok-project.json"
+      }
+    },
+    {
+      "key": "bus-maintenance-garage",
+      "name": "Bus Maintenance Garage",
+      "category": "Industrial",
+      "floors": 1,
+      "dimensions": {
+        "width": 18,
+        "length": 14,
+        "height": 7.209999999999999
+      },
+      "files": {
+        "model": "bus-maintenance-garage/bus-maintenance-garage.glb",
+        "blueprint": "bus-maintenance-garage/bus-maintenance-garage.kok-building.json",
+        "project": "bus-maintenance-garage/bus-maintenance-garage.kok-project.json"
+      }
+    },
+    {
+      "key": "print-works",
+      "name": "Print Works",
+      "category": "Industrial",
+      "floors": 2,
+      "dimensions": {
+        "width": 12.75,
+        "length": 11.25,
+        "height": 7.12
+      },
+      "files": {
+        "model": "print-works/print-works.glb",
+        "blueprint": "print-works/print-works.kok-building.json",
+        "project": "print-works/print-works.kok-project.json"
+      }
+    },
+    {
+      "key": "cold-chain-warehouse",
+      "name": "Cold Chain Warehouse",
+      "category": "Industrial",
+      "floors": 1,
+      "dimensions": {
+        "width": 20.25,
+        "length": 15.25,
+        "height": 8.05
+      },
+      "files": {
+        "model": "cold-chain-warehouse/cold-chain-warehouse.glb",
+        "blueprint": "cold-chain-warehouse/cold-chain-warehouse.kok-building.json",
+        "project": "cold-chain-warehouse/cold-chain-warehouse.kok-project.json"
+      }
+    },
+    {
+      "key": "water-service-station",
+      "name": "Water Service Station",
+      "category": "Industrial",
+      "floors": 1,
+      "dimensions": {
+        "width": 10.75,
+        "length": 9,
+        "height": 5.04
+      },
+      "files": {
+        "model": "water-service-station/water-service-station.glb",
+        "blueprint": "water-service-station/water-service-station.kok-building.json",
+        "project": "water-service-station/water-service-station.kok-project.json"
+      }
+    }
+  ],
+  "kalagunDemo": {
+    "key": "kalagun-demo",
+    "name": "Charles & Reggie’s Apartment",
+    "category": "Residential",
+    "floors": 2,
+    "dimensions": {
+      "width": 18,
+      "length": 15,
+      "height": 7.76
+    },
+    "files": {
+      "model": "kalagun-demo/kalagun-demo.glb",
+      "blueprint": "kalagun-demo/kalagun-demo.kok-building.json",
+      "project": "kalagun-demo/kalagun-demo.kok-project.json"
+    }
+  }
+}
