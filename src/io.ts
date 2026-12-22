@@ -1,3 +1,4 @@
+import {accessProblems, stops, roomAt} from './access'
 import Ajv from 'ajv'
 import { AnimationClip, OrthographicCamera, Scene } from 'three'
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
@@ -33,7 +34,7 @@ export function parseProject(data:unknown):Project {
 }
 
 export function connections(p:Project, entries=p.entities) {
-  const result: {id:string;from:string;to:string;type:string;position:number[]}[]=[]
+  const result: {id:string;from:string;to:string;type:string;position:number[];arrival?:number[];entryRoom?:string;exitRoom?:string;stopIndex?:number}[]=[]
   const rooms=entries.filter(e=>e.kind==='room'&&e.polygon)
   for(const e of entries) {
     const floor=ancestor(p,e,'floor')
@@ -52,8 +53,14 @@ export function connections(p:Project, entries=p.entities) {
       if(a)result.push({id:e.id,from:a.id,to:b?.id??'outside',type:'door',position})
     }
     if(e.kind==='stair'){
-      const f=get(p,String(e.meta.targetFloor))??children(p,floor.parent??'').filter(v=>v.kind==='floor'&&v.position[1]>floor.position[1]).sort((a,b)=>a.position[1]-b.position[1])[0]
-      if(f)result.push({id:e.id,from:floor.id,to:f.id,type:'stair',position:origin})
+      const levels=stops(p,e)
+      for(let i=1;i<levels.length;i++){
+        const a=levels[i-1],b=levels[i]
+        if(!e.meta.linked&&e.type!=='elevator'){result.push({id:e.id,from:a.floor.id,to:b.floor.id,type:'stair',position:origin});continue}
+        result.push({id:e.id,from:a.floor.id,to:b.floor.id,type:e.type==='elevator'?'elevator':'stair',
+          position:a.landing,arrival:b.landing,stopIndex:i,
+          entryRoom:roomAt(p,a.floor,a.landing)?.id,exitRoom:roomAt(p,b.floor,b.landing)?.id})
+      }
     }
   }
   return result
@@ -63,7 +70,9 @@ export function route(p:Project, from:string,to:string) {
   while(queue.length){
     const path=queue.shift()!,current=path.at(-1)!
     if(current===to)return path
-    for(const link of links.filter(v=>v.type==='door'&&get(p,v.id)?.meta.locked!==true)){
+    for(const edge of links.filter(v=>get(p,v.id)?.meta.locked!==true)){
+      const link=edge.type==='door'||get(p,from)?.kind==='floor'?edge:
+        {from:edge.entryRoom,to:edge.exitRoom}
       const next=link.from===current?link.to:link.to===current?link.from:null
       if(next&&next!=='outside'&&!seen.has(next)){seen.add(next);queue.push([...path,next])}
     }
@@ -104,6 +113,10 @@ export function validate(p:Project):Issue[] {
         add(e,'Overlapping wall')
     }
     if(e.kind==='stair'){
+      if(e.meta.linked||e.type==='elevator'){
+        for(const problem of accessProblems(p,e))add(e,problem,'error')
+        continue
+      }
       const link=navigation.find(v=>v.id===e.id)
       const source=ancestor(p,e,'floor'),target=get(p,link?.to)
       if(!source||!target||Math.abs(target.position[1]-source.position[1]-e.size[1])>.15)add(e,'Stair rise does not reach a connected floor')
@@ -120,6 +133,13 @@ export function validate(p:Project):Issue[] {
     }
     for(const key of ['circuitId','switchId','supplyId','drainId','targetId'])if(e.meta[key]&&!get(p,String(e.meta[key])))add(e,'Missing reference for '+key)
     if(e.meta.proxy&&!['box','capsule','cylinder','convex','combined'].includes(String(e.meta.proxy)))add(e,'Unsupported collision proxy')
+  }
+  for(const b of p.entities.filter(e=>e.kind==='building'&&e.meta.access==='fully-accessible')){
+    const group=children(p,b.id).filter(f=>f.kind==='floor').sort((a,b)=>a.position[1]-b.position[1])
+    for(const f of group.slice(1)){
+      if(!navigation.some(l=>l.to===f.id&&['elevator','stair'].includes(l.type)))add(f,'No stair or elevator from the floor below')
+    }
+    if(!tree(p,b.id).some(e=>e.kind==='door'&&get(p,e.parent)?.type==='exterior'&&!e.meta.locked))add(b,'No unlocked exterior entrance')
   }
   return issues
 }
@@ -139,10 +159,11 @@ export function blueprint(p:Project, selected?:string, modelFiles?:Record<string
     condition:e.meta.condition??'ordinary',collision:e.meta.collision??'none',metadata:e.meta,...(e.polygon?{boundary:e.polygon}:{}),
     ...(e.kind==='door'||e.kind==='window'?{functional:{closed:{angleDegrees:0,offset:[0,0,0]},open:{angleDegrees:e.meta.slide?0:e.meta.angle??85,offset:e.meta.slide?[e.size[0]*.72,0,0]:[0,0,0]},locked:e.meta.locked??false}}:{})
   })
+  const scale=building.scale
   const doc={
     format:'kok-building-blueprint',version:'1.0.0',buildingId:String(building.meta.worldBuildingId??building.id),
     name:building.kind==='property'?p.name:building.name,units:'meters',coordinateSystem:'threejs-y-up',buildingType:building.type,
-    dimensions:{width:b.width,length:b.depth,height:Math.max(0,...subset.filter(e=>e.kind==='floor'||e.kind==='roof').map(e=>worldPos(p,e)[1]-worldPos(p,building)[1]+e.size[1]))},
+    dimensions:{width:b.width*scale[0],length:b.depth*scale[2],height:Math.max(0,...subset.filter(e=>e.kind==='floor'||e.kind==='roof').map(e=>worldPos(p,e)[1]-worldPos(p,building)[1]+e.size[1]*e.scale[1]*scale[1]))},
     footprint:polygon,models:modelFiles??{},floors:floors.map(e=>({...base(e),elevation:e.position[1],floorToFloorHeight:e.size[1],
       ceilingHeight:Number(e.meta.ceiling??e.size[1]-.2),slabThickness:Number(e.meta.slab??.2),constructionStatus:e.meta.construction,roomIds:tree(p,e.id).filter(x=>x.kind==='room').map(x=>x.id)})),
     unitsOfOccupancy:includes('unit').map(e=>({...base(e),roomIds:children(p,e.id).filter(v=>v.kind==='room').map(v=>v.id)})),
@@ -163,14 +184,15 @@ export function blueprint(p:Project, selected?:string, modelFiles?:Record<string
       ...(e.kind==='wall'?{panels:wallPanels(e,children(p,e.id).filter(v=>v.kind==='door'||v.kind==='window'))}:{}),
       ...(e.kind==='floor'?{footprint:e.polygon,openings:floorOpenings(p,e),thickness:e.meta.slab}:{})})),
     streamingZones:subset.filter(e=>e.meta.streaming||e.kind==='zone').map(e=>({id:e.id,parentId:e.parent,type:e.kind,boundary:e.polygon,coordinateSpace:'parent-local'})),
-    metadata:{projectName:p.name,district:p.entities[0].meta.district,sourceEntityId:building.id,parentId:building.parent,...building.meta}
+    metadata:{...(scale.some(n=>n!==1)?{rootScale:scale}:{}),projectName:p.name,district:p.entities[0].meta.district,sourceEntityId:building.id,parentId:building.parent,...building.meta}
   }
   if(!blueprintValidation(doc))throw Error(blueprintValidation.errors?.map(e=>e.instancePath+' '+e.message).join(', ')||'Invalid blueprint')
   return doc
 }
 
-export async function exportGLB(p:Project,scope:Scope,target?:string,profile?:string) {
+export async function exportGLB(p:Project,scope:Scope,target?:string,profile?:string,manifest?:object) {
   const root=await model(p,{scope,target,profile})
+  if(manifest)root.userData.kokScene=manifest
   try {
     const clips:AnimationClip[]=[]
     root.traverse(o=>clips.push(...assetAnimations(o)))

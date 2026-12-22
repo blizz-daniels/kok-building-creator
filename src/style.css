@@ -253,3 +253,17 @@ dialog::backdrop{background:#1e2d3466;backdrop-filter:blur(2px)}
 @media(max-width:660px){#app{height:auto;min-height:100dvh;grid-template-rows:53px 42px auto 30px}.topbar{gap:7px;padding:0 7px}.brand-mark{width:30px;height:30px}.brand-mark svg{width:19px}.brand strong{font-size:12px}.brand small,.top-divider,.project-name,.top-actions .header-icon:nth-child(n+3){display:none}.top-end{gap:4px}.top-end .button{padding:4px 5px;font-size:10px}.modebar{padding:0 4px}.mode-right{display:none}.mode{gap:3px;font-size:10px}.mode svg{width:13px}.studio{display:flex;flex-direction:column}.workbench{order:-1;min-height:420px;grid-template-rows:auto 39px minmax(290px,54vh) 29px}.left-pane,.right-pane{border:0;border-top:1px solid #dce3da}.tool-grid{grid-template-columns:repeat(3,1fr)}.pane-head{min-height:50px;padding:7px 9px}.outliner{height:170px}.status-selected,.status-delimiter{display:none!important}.view-orientation{right:12px}}
 
 .game-pack-link{width:100%;color:var(--accent-deep)}
+
+.core-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.core-choices button{display:grid;grid-template-columns:54px 1fr;align-items:center;gap:3px 9px;text-align:left;border:1px solid #d0dcd2;border-radius:10px;padding:9px;font-size:12px;color:#284238;background:#fff}
+.core-choices button.chosen,.core-choices button:hover{border-color:#448566;background:#e6f2e7}
+.core-choices small{color:#63746a}
+.core-choices span{grid-row:span 2;align-self:end;border-bottom:2px solid #436559;display:flex;flex-direction:column}
+.core-choices i{height:10px;background:var(--paint);border-top:2px solid var(--trim);padding:2px 5px}
+.core-choices i:after{content:"";display:block;background:repeating-linear-gradient(90deg,var(--trim) 0 8px,transparent 8px 12px);height:4px}
+.scene-guide,.access-warning{margin:10px 0;padding:10px;border-radius:8px;font-size:12px;line-height:1.5;background:#e4f3e8;color:#26523f}
+.access-warning{color:#7d4318;background:#ffedd2}
+.lift-buttons{display:grid;gap:5px;margin:8px 0}
+.lift-buttons .button{justify-content:flex-start}
+#library-results .wide-button{margin-block:6px}
+@media(max-width:490px){.core-choices button{grid-template-columns:1fr}.core-choices span{display:none}}

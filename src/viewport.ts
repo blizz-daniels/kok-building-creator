@@ -27,6 +27,112 @@ export class Viewport {
   onError?:(message:string)=>void
   viewport:HTMLElement
   private pointer:T.Vector2|null=null
+  placingOnSite?:()=>boolean
+  moveTarget?:(id:string)=>string|undefined
+  commitMove?:(id:string,v:Vec)=>void
+  private rideToken=0
+  private rayAt(e:PointerEvent){
+    const b=this.renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster()
+    ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),this.camera)
+    return ray
+  }
+  private installMove(canvas:HTMLCanvasElement){
+    type Drag={pointer:number;object:T.Object3D;plane:T.Plane;origin:T.Vector3;start:T.Vector3;screen:T.Vector2;moved:boolean}
+    let drag:Drag|undefined
+    canvas.addEventListener('pointerdown',e=>{
+      if(e.button!==0||!this.root||!this.moveTarget||this.first||drag)return
+      const ray=this.rayAt(e),hit=ray.intersectObject(this.root,true)[0]
+      if(!hit)return
+      let group:T.Object3D|null=hit.object,key:string|undefined
+      while(group){
+        if(group.userData.id){key=this.moveTarget(group.userData.id);if(key)break}
+        group=group.parent
+      }
+      if(!key)return
+        let target:T.Object3D|undefined
+      this.root.traverse(v=>{if(v.userData.id===key)target=v})
+      if(!target)return
+      const plane=new T.Plane(new T.Vector3(0,1,0),-hit.point.y)
+      if(Math.abs(ray.ray.direction.y)<.025)return
+      drag={pointer:e.pointerId,object:target,plane,origin:target.getWorldPosition(new T.Vector3()),start:hit.point,screen:new T.Vector2(e.clientX,e.clientY),moved:false}
+      this.controls.enabled=false
+      canvas.setPointerCapture(e.pointerId)
+      e.preventDefault();e.stopImmediatePropagation()
+    },true)
+    canvas.addEventListener('pointermove',e=>{
+      if(!drag||e.pointerId!==drag.pointer)return
+      if(!drag.moved&&drag.screen.distanceTo(new T.Vector2(e.clientX,e.clientY))<2)return
+      const hit=this.rayAt(e).ray.intersectPlane(drag.plane,new T.Vector3())
+      if(!hit)return
+      drag.moved=true
+      const o=drag.object
+      o.position.copy(o.parent!.worldToLocal(hit.sub(drag.start).add(drag.origin)))
+      if(this.selection)this.selection.box.setFromObject(o)
+      this.invalidate()
+    },true)
+    const finish=(e:PointerEvent)=>{
+      if(!drag||e.pointerId!==drag.pointer)return
+      const {object,origin,moved}=drag
+      drag=undefined
+      this.controls.enabled=true
+      if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId)
+      e.stopImmediatePropagation()
+      const key=object.userData.id
+      if(e.type!=='pointerup'){object.position.copy(object.parent!.worldToLocal(origin));this.invalidate()}
+      else if(moved)this.commitMove?.(key,object.position.toArray())
+      else this.onPick?.(key,origin.toArray())
+    }
+    for(const event of ['pointerup','pointercancel','lostpointercapture'] as const)canvas.addEventListener(event,finish,true)
+  }
+  ride(id:string,index:number,walk:boolean){
+    let lift:T.Object3D|undefined
+    this.root?.traverse(o=>{if(o.userData.id===id)lift=o})
+    const car=lift?.children.find(o=>o.userData.type==='lift-car')
+    if(!lift||!car||!car.userData.stops[index])throw Error('Show the full building to operate this lift.')
+    const start=car.position.y,end=Number(car.userData.stops[index].offset)
+    const startTime=performance.now(),token=++this.rideToken
+    const duration=Math.max(700,Math.abs(start-end)*540)
+    const panels:T.Object3D[]=[]
+    lift.traverse(o=>{if(o.userData.liftDoor!==undefined)panels.push(o)})
+    for(const panel of panels){
+      panel.position.x=panel.userData.closedX
+      panel.scale.x=Math.abs(panel.position.x)*.481/.244
+    }
+    const step=(now:number)=>{
+      if(token!==this.rideToken)return
+      const t=Math.min(1,(now-startTime)/duration)
+      car.position.y=T.MathUtils.lerp(start,end,t*t*(3-2*t))
+      if(walk&&this.first){
+        const eye=car.localToWorld(new T.Vector3(0,1.63,-.32))
+        this.camera.position.copy(eye)
+        this.controls.target.copy(car.localToWorld(new T.Vector3(0,1.59,.46)))
+      }
+      if(t===1)for(const panel of panels.filter(o=>o.userData.liftDoor===index)){
+        panel.position.x=panel.userData.closedX*.455/.244
+        panel.scale.x=Math.abs(panel.userData.closedX)*.056/.244
+      }
+      this.invalidate();if(t<1)requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }
+  private walkStep(movement:T.Vector3){
+    if(!this.root||!movement.lengthSq())return
+    const pos=this.camera.position
+    const kind=(o:T.Object3D|null)=>{
+      while(o&&!o.userData.kind)o=o.parent
+      return o?.userData.kind
+    }
+    // Body clearance and support are sampled on visible geometry, including actual treads.
+    const wall=new T.Raycaster(pos.clone().add(new T.Vector3(0,-.5,0)),movement.clone().normalize(),0,.26)
+    if(wall.intersectObject(this.root,true).some(h=>['wall','door','window','asset'].includes(kind(h.object))))return
+    const next=pos.clone().add(movement)
+    const down=new T.Raycaster(next.clone(),new T.Vector3(0,-1,0),1.34,1.99)
+    const support=down.intersectObject(this.root,true).find(h=>['room','floor','slab','property','stair'].includes(kind(h.object)))
+    if(!support)return
+    movement.y=support.point.y+1.65-pos.y
+    pos.add(movement);this.controls.target.add(movement)
+  }
+
   constructor(viewport:HTMLElement){
     this.viewport=viewport
     this.renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'low-power'})
@@ -56,6 +162,7 @@ export class Viewport {
     this.controls.update()
     new ResizeObserver(()=>this.fit()).observe(viewport)
     const canvas=this.renderer.domElement
+    this.installMove(canvas)
     canvas.addEventListener('pointerdown',e=>{this.pointer=new T.Vector2(e.clientX,e.clientY)})
     canvas.addEventListener('pointerup',e=>{
       if(this.pointer&&e.button===0&&this.pointer.distanceTo(new T.Vector2(e.clientX,e.clientY))<5) {
@@ -95,12 +202,13 @@ export class Viewport {
         if(this.walkingKeys.has('d'))movement.add(right)
         if(this.walkingKeys.has('a'))movement.sub(right)
         movement.multiplyScalar(.055)
-        this.camera.position.add(movement);this.controls.target.add(movement);this.invalidate()
+        this.walkStep(movement);this.invalidate()
       }
       this.controls.update();this.renderer.render(this.scene,this.camera)
     })
   }
   async update(p:Project,options:RenderOptions) {
+    this.rideToken++
     const token=++this.token
     let next:T.Group
     try{next=await model(p,{...options,editor:true})}
@@ -116,7 +224,7 @@ export class Viewport {
     if(this.root&&id){
       let target:T.Object3D|undefined
       this.root.traverse(o=>{if(o.userData.id===id)target=o})
-      if(target&&['wall','door','window','asset','utility','roof','stair','marker'].includes(target.userData.kind)){
+      if(target&&['wall','door','window','asset','utility','roof','stair','marker','building'].includes(target.userData.kind)){
         const box=new T.Box3().setFromObject(target)
         if(!box.isEmpty()){this.selection=new T.Box3Helper(box,new T.Color('#e87b4f'));this.scene.add(this.selection)}
       }
@@ -127,6 +235,11 @@ export class Viewport {
     if(!this.root)return
     const b=this.renderer.domElement.getBoundingClientRect(), ray=new T.Raycaster()
     ray.setFromCamera(new T.Vector2((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2),this.camera)
+    if(this.placingOnSite?.()){
+      const ground=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3())
+      if(ground)this.onPick?.(null,ground.toArray())
+      return
+    }
     const hit=ray.intersectObject(this.root,true)[0]
     if(hit){
       let node:T.Object3D|null=hit.object
@@ -137,7 +250,7 @@ export class Viewport {
     if(p)this.onPick?.(null,p.toArray())
   }
   view(kind:string,position?:Vec){
-    this.walkingKeys.clear()
+    this.rideToken++;this.walkingKeys.clear()
     const from=this.camera
     const useOrtho=['ortho','top','front','rear','left','right'].includes(kind)
     const next=useOrtho?this.ortho:this.perspective
@@ -147,10 +260,10 @@ export class Viewport {
     const offsets:Record<string,Vec>={top:[0,28,.001],front:[0,1,29],rear:[0,1,-29],left:[-29,1,0],right:[29,1,0],
       ortho:[18,20,22],iso:[17,22,26],perspective:[15,18,22],focus:[3,3,5]}
     this.first=kind==='walk'
-    this.controls.enablePan=!this.first;this.controls.enableZoom=!this.first
+    this.controls.minDistance=this.first?.08:.65;this.controls.enablePan=!this.first;this.controls.enableZoom=!this.first
     this.controls.maxPolarAngle=this.first?Math.PI*.62:Math.PI*.495
     if(this.first){
-      next.position.set(center.x,center.y+1.65,center.z);this.controls.target.set(center.x-.02,center.y+1.52,center.z-.12)
+      next.position.set(center.x,center.y+1.65,center.z);this.controls.target.set(center.x,center.y+1.58,center.z-.78)
       this.renderer.domElement.focus({preventScroll:true})
     } else {
       this.controls.target.copy(center);next.position.copy(center).add(new T.Vector3(...(offsets[kind]??offsets.perspective)))

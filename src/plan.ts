@@ -45,6 +45,10 @@ export function planSvg(p:Project,options:PlanOptions) {
       markup.push(`<g ${cls(e,'asset-symbol')} transform="${t}">${title(e)}${marker}${interior}</g>`)
     }
     if(e.kind==='stair'){
+      if(e.type==='elevator'){
+        markup.push(`<g ${cls(e,'stair-symbol')} transform="${t}">${title(e)}<rect x="${-w/2}" y="${-d/2}" width="${w}" height="${d}" fill="#abc9be"/><path d="M ${-w*.4} 0 L 0 ${-d*.36} L ${w*.4} 0 M ${-w*.4} .1 L 0 ${d*.36} L ${w*.4} .1" stroke="#19544c" fill="none" stroke-width=".09"/></g>`)
+        continue
+      }
       const steps=Number(e.meta.steps??16)
       const ticks=Array.from({length:steps},(_,i)=>`M ${-w/2} ${-d/2+d*i/steps} h ${w}`).join(' ')
       markup.push(`<g ${cls(e,'stair-symbol')} transform="${t}">${title(e)}<rect x="${-w/2}" y="${-d/2}" width="${w}" height="${d}"/><path d="${ticks} M 0 ${-d*.36} V ${d*.38} l -.11 -.15 m .11 .15 l .11 -.15"/></g>`)

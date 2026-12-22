@@ -2,6 +2,14 @@
 
 A browser-based architectural and furnishing studio for Kings of Kala. Open the editable Kalagun demo to explore Charles and Reggie’s ground-floor apartment, the finished and furnished upper floor and the shared compound. Start from a blank property or one of sixteen editable templates.
 
+## Connected buildings and scenes
+
+**Architecture → Connected floors** creates flats, a clinic, shops or offices. Each has an entrance, rooms and a choice of stairs, lift or both. Select one storey to isolate it. Width, height, depth and floor levels are in metres, even if you display centimetres. Edit a floor’s Height to move upper storeys and refit the connections. For an existing project, use **Structure → Manage floors**, select a lower floor, then **Link stairs** or **Add elevator** and click the floor plan. The elevator serves every level up to its highest stop. Change its width and depth in Dimensions. Fit rise updates the flight and step count. Validate checks the landing, rise, clearance and disconnected storeys. Check unusual or manually furnished layouts in Walk inside. WASD moves, dragging looks around and Escape returns to orbit.
+
+Use **Structure → Test Passenger lift** then the inspector’s **Ride to** buttons for a first-person ride. The preview samples the visible walking surfaces and tests walls and furnishings. The game still needs its own runtime controller for newly exported lifts. GLB includes the cab, sliding landing doors and travel clips. KoK JSON includes floor IDs, stops and landing positions.
+
+**Scene** opens the whole property. Start a new parcel or work on the current one. Add buildings, place props or import a GLB. Drag an object to move it along the ground plane. Drag empty ground to orbit. For exact rotation, scale and elevation, use Transform. Save scene exports the editable project, including custom assets. Scene GLB combines the property and props, with a scene manifest in the root extras. Scene JSON contains the same manifest and an optional world anchor. Place it via **File → Place building scene** in World Builder. Keep the matching GLB next to the exported map. World Builder uses your clicked position and keeps the authored origin as metadata.
+
 ## Run locally
 
 Use Node.js 20.19+ or 22.12+. GitHub Actions uses Node.js 24.
@@ -29,7 +37,7 @@ The view menu provides orbit, orthographic, directional and walkthrough views. U
 ## Architecture
 
 - `src/model.ts` defines the project tree, transforms, metric geometry and World Blueprint adapter.
-- `src/catalog.ts` defines 200 procedural asset presets, sixteen building templates, furnishing presets and the two-floor demonstration.
+- `src/catalog.ts` defines 202 procedural asset presets, sixteen building templates, furnishing presets and the two-floor demonstration.
 - `src/geometry.ts` builds the Three.js model, including openings, scoped renders and functional nodes.
 - `src/plan.ts` draws the synchronized SVG plan and produces standalone SVG exports.
 - `src/viewport.ts` manages camera interaction, ray picking and the WebGL preview.

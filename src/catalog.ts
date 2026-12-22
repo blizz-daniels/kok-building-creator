@@ -200,6 +200,8 @@ Drainage channel|grate|.36|.057|2.98|8d9286
 Driveway|rug|3.1|.04|5.2|9f9e91
 Parking bay|parking|2.55|.025|4.95|a19e8d
 Flower bed|planter|1.24|.38|.64|827856
+Oil palm|palm|4.4|6.6|4.4|54773b
+Fruit stall|fruit-stand|2.4|2.45|1.56|b85335
 Shade tree|tree|2.71|3.66|2.45|60744c
 Shrub|shrub|.88|.78|.87|627650
 Security light|lamp|.27|.37|.28|696e60|toggle

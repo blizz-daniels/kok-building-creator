@@ -10,7 +10,7 @@ import { addOpening, addRoomWalls, area, children, duplicate, entity, get, inPol
 
 test('catalog and editable building templates have unique reusable records',()=>{
   assert.equal(templates.length,16)
-  assert.ok(assets.length>=150&&assets.length<=200)
+  assert.ok(assets.length>=202)
   assert.equal(new Set(assets.map(a=>a.name)).size,assets.length)
   for(let i=0;i<templates.length;i++) {
     const p=fromTemplate(i)

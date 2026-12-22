@@ -1,3 +1,4 @@
+import { opening as shaftCut, stops } from './access'
 import * as T from 'three'
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -183,7 +184,8 @@ function stair(build:Build,g:T.Group,e:Entity,m:T.Material) {
     } else if(e.type==='industrial'){
       build.mesh(g,unitBox,m,0,y-.035,(t-.5)*d,w,.07,d/n+.003)
     } else {
-      build.mesh(g,unitBox,m,0,y/2,(t-.5)*d,w,y,d/n+.003)
+      const depth=e.meta.linked?Math.min(y,h/n+.075):y
+      build.mesh(g,unitBox,m,0,y-depth/2,(t-.5)*d,w,depth,d/n+.003)
     }
   }
   if(e.type==='spiral')build.mesh(g,cylinder,m,0,h/2,0,.07,h,.07)
@@ -307,6 +309,21 @@ function furniture(build:Build,g:T.Group,e:Entity,m:T.Material) {
       cyl(0,.45,0,.046,.86,.046,metal)
       if(e.type!=='pendant')cyl(0,.045,0,.42,.075,.42,metal)
       build.mesh(g,cone,e.meta.open?light:m,0,h*.84,0,w*.5,h*.32,d*.5);break
+    case 'palm':{
+      cyl(0,.39,0,.034,.78,.034,wood)
+      for(let i=0;i<13;i++){
+        const a=i*2.4,leaf=ball(Math.cos(a)*.205,.82+(i%3)*.04,Math.sin(a)*.205,.289,.027,.066,i%2?tone:m)
+        leaf.rotation.order='YXZ';leaf.rotation.y=-a;leaf.rotation.z=(i%3-1)*.36
+      }
+      break
+    }
+    case 'fruit-stand':{
+      for(const x of [-.46,.46])for(const z of [-.44,.44])box(x,.44,z,.037,.88,.046,wood)
+      box(0,.35,0,1,.08,1,wood)
+      for(let i=0;i<8;i++)box((i-3.5)/8,.914,0,.125,.055,1,i%2?m:light).rotation.x=.16
+      for(let i=0;i<5;i++)for(let j=0;j<3;j++)ball((i-2)*.17,.44,j*.19-.19,.082,.052,.081,build.material(['#d55c37','#eba432','#668342'][j]))
+      break
+    }
     case 'tree':case 'shrub':case 'plant':case 'planter': {
       if(e.type==='plant'||e.type==='planter')cyl(0,.15,0,.42,.3,.42,wood)
       else cyl(0,.31,0,.055,.62,.055,wood)
@@ -407,16 +424,56 @@ function furniture(build:Build,g:T.Group,e:Entity,m:T.Material) {
 export function floorOpenings(p:Project,e:Entity):Point[][] {
   const floor=ancestor(p,e,'floor')
   if(!floor||!e.polygon||!floor.parent)return []
-  const below=children(p,floor.parent).filter(f=>f.kind==='floor'&&f.position[1]<floor.position[1]).sort((a,b)=>b.position[1]-a.position[1])[0]
-  if(!below)return []
-  return children(p,below.id).filter(v=>v.kind==='stair'&&(!v.meta.targetFloor||v.meta.targetFloor===floor.id)).flatMap(s=>{
-    const transform=world(p,e).invert().multiply(world(p,s))
-    const hole=[[-.56,-.27],[.56,-.27],[.56,.52],[-.56,.52]].map(([x,z])=>{
-      const q=point(transform,[x*s.size[0],0,z*s.size[2]])
-      return [q[0],q[2]] as Point
-    })
+  return p.entities.filter(v=>v.kind==='stair').flatMap(s=>{
+    const levels=stops(p,s)
+    const i=levels.findIndex(l=>l.floor===floor)
+    if(i<0)return []
+    if(e.kind==='ceiling'||e.kind==='slab'){
+      if(i===levels.length-1)return []
+    }else if(i===0)return []
+    const hole=shaftCut(p,s,e)
     return hole.every(v=>inPolygon(v,e.polygon!))?[hole]:[]
   })
+}
+function elevator(build:Build,g:T.Group,e:Entity,p:Project,m:T.Material){
+  const [w,h,d]=e.size,levels=stops(p,e),metal=build.material('#536169',.4,.57)
+  const shell=build.material('#abc5c6',.37,.16,.4),light=build.material('#f8cf69')
+  const top=h+2.4
+  for(const side of [-1,1]){
+    build.mesh(g,unitBox,shell,side*(w/2-.037),top/2,0,.072,top,d)
+    for(const z of [-1,1])build.mesh(g,unitBox,metal,side*(w/2-.05),top/2,z*(d/2-.05),.1,top,.1)
+  }
+  build.mesh(g,unitBox,m,0,top/2,-d/2+.04,w,top,.08)
+  const cab=new T.Group();cab.name=g.name+'_cab';g.add(cab)
+  cab.userData={type:'lift-car',stops:levels.map(l=>({floorId:l.floor.id,offset:l.y}))}
+  build.mesh(cab,unitBox,metal,0,-.035,0,w-.17,.12,d-.12)
+  build.mesh(cab,unitBox,metal,0,2.28,0,w-.17,.1,d-.12)
+  build.mesh(cab,unitBox,light,0,2.22,0,w*.63,.02,d*.43)
+  build.mesh(cab,unitBox,m,0,1.1,-d/2+.12,w-.19,2.2,.05)
+  for(const side of [-1,1]){
+    build.mesh(cab,unitBox,metal,side*(w/2-.16),1,0,.04,.047,d*.73)
+  }
+  const clips:T.AnimationClip[]=[]
+  for(const [i,level] of levels.entries()){
+    const y=level.y
+    const landing=new T.Group();landing.name=g.name+'_stop_'+i;landing.position.y=y
+    landing.userData={floorId:level.floor.id,interaction:'call-lift'};g.add(landing)
+    build.mesh(landing,unitBox,metal,0,2.24,d/2,w,.16,.12)
+    build.mesh(landing,unitBox,light,0,2.25,d/2+.07,.29,.073,.024)
+    build.mesh(landing,unitBox,metal,w/2-.14,1.12,d/2+.06,.12,.27,.07)
+    build.mesh(landing,unitBox,light,w/2-.14,1.12,d/2+.1,.062,.06,.022)
+    for(const side of [-1,1]){
+      const panel=build.mesh(landing,unitBox,m,side*w*.244,1.08,d/2-.018,w*.481,2.16,.038)
+      panel.name=landing.name+(side===1?'_R':'_L')
+      panel.userData={liftDoor:i,closedX:panel.position.x}
+      clips.push(new T.AnimationClip(panel.name+'_open',.58,[new T.VectorKeyframeTrack(panel.name+'.scale',[0,.58],[w*.481,2.16,.038,w*.056,2.16,.038]),new T.VectorKeyframeTrack(panel.name+'.position',[0,.58],[panel.position.x,1.08,d/2-.018,side*w*.455,1.08,d/2-.018])]))
+    }
+    if(i){
+      const last=levels[i-1].y,t=Math.max(1,(y-last)/1.55)
+      clips.push(new T.AnimationClip(g.name+'_travel_'+i,t,[new T.VectorKeyframeTrack(cab.name+'.position',[0,t],[0,last,0,0,y,0])]))
+    }
+  }
+  animations.set(g,clips)
 }
 
 export async function model(p:Project, options:RenderOptions={}) {
@@ -467,7 +524,7 @@ export async function model(p:Project, options:RenderOptions={}) {
       root.add(g);world(p,e).decompose(g.position,g.quaternion,g.scale)
     }
     if(options.explode&&e.kind==='floor')g.position.y+=Math.max(0,e.position[1])*.7
-    if(!options.editor&&options.scope!=='property'&&target&&e.id===target.id){g.position.set(0,0,0);g.rotation.set(0,0,0);g.scale.set(1,1,1)}
+    if(!options.editor&&options.scope!=='property'&&target&&e.id===target.id){g.position.set(0,0,0);g.rotation.set(0,0,0)}
     return g
   }
   const cutWall=(e:Entity)=>{
@@ -491,7 +548,7 @@ export async function model(p:Project, options:RenderOptions={}) {
     } else if(e.kind==='property'||e.kind==='room'||e.kind==='floor'||e.kind==='slab'||e.kind==='ceiling'||e.kind==='zone') {
       if(!e.polygon || (options.editor&&options.cutaway&&e.kind==='ceiling'))continue
       const parentFloor=ancestor(p,e,'floor')
-      const holes=e.kind==='floor'||e.kind==='room'?floorOpenings(p,e):[]
+      const holes=floorOpenings(p,e)
       const thickness=e.kind==='floor'?Number(e.meta.slab??.2):e.kind==='property'?.12:e.kind==='room'?.033:e.size[1]
       polygonMesh(build,g,e.polygon,e.kind==='property'?-.175:e.kind==='room'?.026:0,thickness,m,holes)
       if(e.kind==='room'&&parentFloor&&options.editor&&e.meta.floorMaterial==='ceramic tile'&&!holes.length){
@@ -502,6 +559,7 @@ export async function model(p:Project, options:RenderOptions={}) {
       }
     } else if(e.kind==='window'||e.kind==='door')opening(build,g,e)
     else if(e.kind==='roof'&&!(options.editor&&(options.cutaway||options.floor)))roof(build,g,e,m)
+    else if(e.kind==='stair'&&e.type==='elevator')elevator(build,g,e,p,m)
     else if(e.kind==='stair'){stair(build,g,e,m);const anchor=new T.Group();anchor.name=g.name+'_navigation_top';anchor.position.set(0,e.size[1],e.size[2]/2);g.add(anchor)}
     else if(e.kind==='marker'){if(options.editor)build.mesh(g,cone,m,0,e.size[1]/2,0,e.size[0],e.size[1],e.size[2])}
     else if(e.kind==='asset'||e.kind==='utility'){

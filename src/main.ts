@@ -1,3 +1,5 @@
+import {above, accessProblems, connector, fitLink, refitBuilding, stops} from './access'
+import {accessibleBuilding, appendBuilding, sceneManifest, styles} from './scene'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Box3, Vector3 } from 'three'
 import { assets, assetByName, assetEntity, buildOn, demo, fromTemplate, furnish, initialProject, roomPresets, templates } from './catalog'
@@ -10,10 +12,11 @@ import { esc, planSvg, svgPoint } from './plan'
 import { Viewport } from './viewport'
 import './style.css'
 
-const modes=[['Architecture','drafting-compass'],['Structure','brick-wall'],['Interior','armchair'],['Exterior','trees'],['Utilities','zap'],['Gameplay','gamepad-2']]
+const modes=[['Architecture','drafting-compass'],['Structure','brick-wall'],['Interior','armchair'],['Exterior','trees'],['Scene','boxes'],['Utilities','zap'],['Gameplay','gamepad-2']]
 const toolsByMode:Record<string,string[][]>={
-  Architecture:[['footprint','Footprint','square-dashed'],['room','Draw room','grid-2x2'],['wall','Draw wall','brick-wall'],['measure','Measure','ruler'],['polygon','Polygon room','pen-line'],['parcel','Land parcel','trees']],
-  Structure:[['wall','Draw wall','brick-wall'],['door','Add door','door-open'],['window','Add window','panels-top-left'],['stair','Add stairs','move-up-right'],['roof','Add roof','house'],['ceiling','Add ceiling','panel-top']],
+  Architecture:[['core','Connected floors','layers'],['footprint','Footprint','square-dashed'],['room','Draw room','grid-2x2'],['wall','Draw wall','brick-wall'],['measure','Measure','ruler'],['polygon','Polygon room','pen-line'],['parcel','Land parcel','trees']],
+  Scene:[['new-scene','New scene','plus'],['export-project','Save scene','save'],['scene-add','Add building','building-2'],['pick-glb','Import GLB','upload'],['scene-export','Scene GLB','download'],['scene-json','Scene JSON','file-json'],['focus','Focus','focus'],['duplicate-object','Duplicate','copy']],
+  Structure:[['core','Building presets','building-2'],['connect-stairs','Link stairs','move-up-right'],['connect-lift','Add elevator','layers'],['floors','Manage floors','layers'],['walk-in','Walk inside','footprints'],['wall','Draw wall','brick-wall'],['door','Add door','door-open'],['window','Add window','panels-top-left'],['stair','Add stairs','move-up-right'],['roof','Add roof','house'],['ceiling','Add ceiling','panel-top']],
   Interior:[['room','Draw room','grid-2x2'],['measure','Measure','ruler'],['furnish','Furnish room','sparkles'],['prefabs','Prefabs','boxes']],
   Exterior:[['parcel','Land parcel','trees'],['zone','Outdoor zone','square-dashed'],['building','New building','building-2'],['measure','Measure','ruler']],
   Utilities:[['measure','Measure','ruler'],['settings','Preview lighting','lightbulb']],
@@ -23,11 +26,11 @@ const markerTypes='Building entrance|Building exit|Room entrance|NPC spawn|Playe
 const structures:Record<string,string[]>={
   door:['Wooden door','Metal security door','Double door','Sliding door','Glass door','Commercial storefront','Garage door','Roller shutter','Folding door','Compound gate'],
   window:['Sliding window','Casement window','Louvered window','Fixed glass window','Bay window','Display window','Ventilation window','Security-barred window'],
-  stair:['straight','l-shaped','u-shaped','spiral','exterior','industrial','ladder','ramp'],
+  stair:['straight','elevator','l-shaped','u-shaped','spiral','exterior','industrial','ladder','ramp'],
   roof:['flat','gable','hip','shed','pyramid','terrace','partial','combination']
 }
 const materialPresets:Record<string,string>={'Painted concrete':'#e2d7bf','Exposed concrete':'#a9a99f','Cement blocks':'#a69a85','Red bricks':'#a96349','Plaster':'#dcc9a9','Ceramic tile':'#dadbc8','Marble':'#e0dbcc','Wood':'#a77654','Plywood':'#bd9f7a','Corrugated metal':'#637678','Steel':'#858d8a','Aluminium':'#adb5b1','Glass':'#96b5b9','Plastic':'#8b9b79','Leather':'#805a48','Fabric':'#a58d7c','Rubber':'#4f5550','Roofing sheets':'#6d675c','Bare earth':'#a99b77','Asphalt':'#656a63'}
-const modeCategories:Record<string,string[]>={Architecture:['Structure'],Structure:['Structure','Workshop'],Interior:['Living room','Bedroom','Kitchen & dining','Bathroom','Office & school','Retail','Workshop','Small objects'],Exterior:['Exterior','Workshop'],Utilities:['Utilities','Bathroom'],Gameplay:[]}
+const modeCategories:Record<string,string[]>={Scene:['Exterior','Workshop','Retail'],Architecture:['Structure'],Structure:['Structure','Workshop'],Interior:['Living room','Bedroom','Kitchen & dining','Bathroom','Office & school','Retail','Workshop','Small objects'],Exterior:['Exterior','Workshop'],Utilities:['Utilities','Bathroom'],Gameplay:[]}
 const kindIcon:Record<string,string>={property:'trees',building:'building-2',floor:'layers',unit:'house',room:'grid-2x2',wall:'brick-wall',door:'door-open',window:'panels-top-left',roof:'house',slab:'square',ceiling:'panel-top',stair:'move-up-right',asset:'box',utility:'zap',marker:'map-pin',zone:'square-dashed'}
 const toolActions=new Set(['footprint','room','wall','measure','polygon','parcel','zone','ceiling','door','window','stair','roof','marker','building'])
 const iconButton=(name:string,label:string,action:string,extra='')=>`<button type="button" class="icon-button ${extra}" title="${esc(label)}" aria-label="${esc(label)}" data-action="${action}">${icon(name)}</button>`
@@ -89,6 +92,19 @@ app.innerHTML=`
 let viewport:Viewport|undefined
 try {
   viewport=new Viewport(byId('viewport'))
+  viewport.placingOnSite=()=>mode==='Scene'&&activeTool==='asset'
+  viewport.moveTarget=key=>{
+    if(mode!=='Scene'||activeTool!=='select'||exploded||isolateFloor)return
+    const item=get(project,key)
+    if(!item||isLocked(project,item))return
+    const asset=ancestor(project,item,'asset')
+    return (asset??ancestor(project,item,'building'))?.id
+  }
+  viewport.commitMove=(key,pos)=>{
+    const item=get(project,key)
+    if(!allow(item))return
+    apply(()=>{selected=item.id;item.position=pos.map(v=>Number(v.toFixed(4))) as Vec})
+  }
   viewport.onStats=value=>{stat=value;renderStatus()}
   viewport.onPick=(key,where)=>handlePick(key,where)
   viewport.onError=message=>toast(message,true)
@@ -134,6 +150,11 @@ function projectCenter():Vec {
     const centerY=cutaway||isolateFloor?.17:Math.min(4,children(project,floor.parent??'').filter(e=>e.kind==='floor').length*1.15)
     return point(world(project,floor),[(b.minX+b.maxX)/2,centerY,(b.minZ+b.maxZ)/2])
   }
+  const site=property()
+  if(site.polygon){
+    const b=bounds(site.polygon)
+    return point(world(project,site),[b.minX+b.width/2,1,b.minZ+b.depth/2])
+  }
   return [5,.2,4]
 }
 function history(reversed:boolean) {
@@ -144,7 +165,7 @@ function history(reversed:boolean) {
   if(!current())selected=ground()?.id??property().id
   render(true);scheduleSave()
 }
-function setMode(next:string){mode=next;sidebar='tools';search='';category='';setTool('select')}
+function setMode(next:string){if(next==='Scene'){startScene();return}mode=next;sidebar='tools';search='';category='';setTool('select')}
 function selectEntity(key:string|null){
   if(!key)return
   const e=get(project,key)
@@ -170,7 +191,7 @@ function render(rebuild=false){
   byId('modes').innerHTML=modes.map(([name,i])=>`<button class="mode ${name===mode?'active':''}" data-mode="${name}">${icon(i,17)}<span>${name}</span></button>`).join('')
   renderLibrary()
   byId('breadcrumb').innerHTML=`${icon('building-2',13)} <span>${esc(currentBuilding()?.name??property().name)}</span>${icon('chevron-right',12)}<span>${esc(floor?.name??'Site plan')}</span>`
-  byId('workspace-title').textContent='Building workspace'
+  byId('workspace-title').textContent=mode==='Scene'?'Scene creator':'Building workspace'
   const floors=project.entities.filter(e=>e.kind==='floor').sort((a,b)=>a.position[1]-b.position[1])
   byId('floor-selector').innerHTML=`<div class="floor-control"><label>${icon('layers',15)}<select id="choose-floor" aria-label="Active floor"><option value="" ${!floor?'selected':''}>Site plan</option>${floors.map(e=>`<option value="${e.id}" ${e.id===floor?.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label>${iconButton('plus','Floor management','floors')}</div>`
   byId('view-tabs').innerHTML=[['plan','2D Plan','grid-2x2'],['3d','3D View','box'],['split','Split View','square-split-horizontal']].map(([key,name,i])=>`<button class="view-tab ${layout===key?'active':''}" data-layout="${key}">${icon(i,15)}${name}</button>`).join('')
@@ -215,8 +236,9 @@ function libraryResults(){
     ${[['Traditional bungalow',0,'house','Single-storey residence'],['Modern bungalow',1,'house','Contemporary residence'],['Duplex',2,'building-2','Two-storey residence']].map(([name,index,i,description])=>`<button class="template-row" data-template="${index}"><span class="template-icon">${icon(String(i),19)}</span><span><strong>${name}</strong><small>${description}</small></span>${icon('chevron-right',14)}</button>`).join('')}`
   const starter=`<div class="left-card"><span class="demo-symbol">${icon('layout-template',17)}</span><div><strong>Kalagun demo</strong><p>Explore the finished, furnished apartment.</p><button class="link-button" data-action="demo">Open demo ${icon('chevron-right',13)}</button></div></div>`
   const pack=`<div class="left-card"><span class="demo-symbol">${icon('package-open',17)}</span><div><strong>Game export assets</strong><button class="link-button" data-action="game-assets">Browse ${gameBuildings.length} building types ${icon('chevron-right',13)}</button></div></div>`
-  byId('library-results').innerHTML=q||sidebar==='assets'?details:tools+(mode==='Architecture'?templateCards+starter+pack:`
+  byId('library-results').innerHTML=q||sidebar==='assets'?details:tools+(mode==='Scene'?sceneControls():mode==='Architecture'?templateCards+starter+pack:`
     <div class="section-heading"><span>QUICK ACCESS</span></div>${button('Browse assets','sidebar-assets','library','wide-button')}${mode==='Interior'?button('Room presets','furnish','sparkles','wide-button'):''}
+    ${mode==='Structure'?project.entities.filter(v=>v.type==='elevator'&&v.kind==='stair').map(l=>button('Test '+l.name,'test-lift:'+l.id,'layers','wide-button')).join(''):''}
     ${mode==='Gameplay'?button('Export blueprint','export','file-json','wide-button'):''}`)
 }
 function assetIcon(category:string,shape:string){
@@ -231,7 +253,7 @@ function planOptions(){return {floor:ground()?.id,room:isolateRoom?currentRoom()
 function renderPlan(){byId('plan').innerHTML=planSvg(project,planOptions())}
 function renderOverlays(){
   const floor=ground()
-  const hints:Record<string,string>={select:'Orbit drag · Pan right drag · Scroll to zoom',footprint:'Click footprint vertices on the plan, then press Enter.',polygon:'Click room vertices on the plan, then press Enter.',parcel:'Click parcel vertices on the plan, then press Enter.',zone:'Click zone vertices on the plan, then press Enter.',building:'Click building vertices on the plan, then press Enter.',ceiling:'Click ceiling vertices on the plan, then press Enter.',room:'Click two opposite room corners on the plan.',wall:'Click a start and an end point on the plan.',measure:'Click two points to measure the distance.',door:'Click a wall to cut an opening and place the door.',window:'Click a wall to cut an opening and place the window.',stair:'Click to place the stairs.',marker:'Click to place the gameplay marker.',asset:'Click a floor or surface to place '+pendingAsset+'.',move:'Click a destination for the selected object.',roof:'Click a building surface to apply the roof.'}
+  const hints:Record<string,string>={select:mode==='Scene'?'Drag to move · Orbit on ground':'Orbit drag · Pan right drag · Scroll to zoom',footprint:'Click footprint vertices on the plan, then press Enter.',polygon:'Click room vertices on the plan, then press Enter.',parcel:'Click parcel vertices on the plan, then press Enter.',zone:'Click zone vertices on the plan, then press Enter.',building:'Click building vertices on the plan, then press Enter.',ceiling:'Click ceiling vertices on the plan, then press Enter.',room:'Click two opposite room corners on the plan.',wall:'Click a start and an end point on the plan.',measure:'Click two points to measure the distance.',door:'Click a wall to cut an opening and place the door.',window:'Click a wall to cut an opening and place the window.',stair:'Click to place the stairs.',marker:'Click to place the gameplay marker.',asset:'Click a floor or surface to place '+pendingAsset+'.',move:'Click a destination for the selected object.',roof:'Click a building surface to apply the roof.'}
   const tag=layout==='plan'?'FLOOR PLAN':camera==='walk'?'WALKTHROUGH':'PERSPECTIVE'
   byId('view-overlays').innerHTML=`
     <span class="view-chip">${icon(layout==='plan'?'grid-2x2':'box',13)} ${tag}</span>
@@ -273,7 +295,7 @@ function renderInspector(){
     door:`${selectField('Hinge','meta.hinge',['left','right'],e.meta.hinge)}${selectField('Opening direction','meta.direction',['in','out'],e.meta.direction??'in')}<div class="field-grid two">${metaNumber(e,'Opening angle','angle',85)}${metaNumber(e,'Frame thickness','frame',.055)}</div><div class="field-grid two">${metaCheck(e,'Locked','locked')}${metaCheck(e,'Sliding','slide')}</div>${button(e.meta.open?'Close preview':'Open preview','toggle-open','door-open','wide-button')}`,
     window:`<div class="field-grid two">${metaNumber(e,'Frame thickness','frame',.055)}${metaNumber(e,'Opening angle','angle',35)}</div><div class="field-grid two">${metaCheck(e,'Security bars','bars')}${metaCheck(e,'Sliding','slide')}</div>${button(e.meta.open?'Close preview':'Open preview','toggle-open','panels-top-left','wide-button')}`,
     roof:`${selectField('Roof system','type',structures.roof,e.type)}<div class="field-grid two">${metaNumber(e,'Overhang','overhang',.3)}${metaNumber(e,'Pitch (°)','pitch',22)}</div><div class="field-grid two">${metaCheck(e,'Parapet','parapet')}${metaText(e,'Drainage','drainage')}</div>`,
-    stair:`${selectField('Stair system','type',structures.stair,e.type)}<div class="field-grid two">${metaNumber(e,'Step count','steps',16)}${metaCheck(e,'Handrail','handrail')}</div>${entitySelect('Target floor','meta.targetFloor',project.entities.filter(v=>v.kind==='floor'&&v!==floor),String(e.meta.targetFloor??''))}`,
+    stair:e.kind==='stair'?linkEditor(e):'',
     zone:`${selectField('Zone type','type',['outdoor','streaming','restricted','walkable','parking','driveway','visibility'],e.type)}${metaCheck(e,'Independent loading','streaming')}`,
     marker:`${selectField('Marker type','meta.interaction',['',...markerTypes],e.meta.interaction)}${entitySelect('Linked object','meta.targetId',project.entities.filter(v=>['asset','room','door','utility','stair'].includes(v.kind)),String(e.meta.targetId??''))}`
   }
@@ -396,6 +418,64 @@ function allow(e:Entity|undefined):e is Entity{
 function chooseStructure(key:string){
   showModal('Add '+key,`<div class="template-picker">${structures[key].map(value=>`<button data-structure="${key}:${esc(value)}"><span>${icon(kindIcon[key],21)}</span><strong>${esc(value)}</strong></button>`).join('')}</div>`)
 }
+function startScene(){
+  mode='Scene';sidebar='tools';search='';category='';activeTool='select'
+  layout=viewport?'3d':'plan';cutaway=false;isolateFloor=false;isolateRoom=false;exploded=false
+  camera='perspective';selected=property().id;floorId=''
+  viewport?.view(camera,projectCenter())
+  render(true)
+}
+function showAccess(index=0){
+  const [,w,d,count]=styles[index]
+  const number=(label:string,key:string,v:number,min:number,max:number,step:number)=>
+    `<label class="field"><span>${label}</span><input type="number" id="core-${key}" value="${v}" min="${min}" max="${max}" step="${step}"></label>`
+  showModal('Connected building',`
+    <p>Choose a starting layout. Edit rooms, walls and finishes on each floor afterwards.</p>
+    <div class="core-choices">${styles.map(([name,width,depth,floors,paint,trim],i)=>`<button data-action="core:${i}" class="${i===index?'chosen':''}">
+      <span style="--paint:${paint};--trim:${trim}">${Array.from({length:floors},()=>'<i></i>').join('')}</span>
+      <b>${name}</b><small>${width} × ${depth} m</small></button>`).join('')}</div>
+    <div class="field-grid two">${number('Width · m','w',w,10,60,.1)}${number('Depth · m','d',d,10,60,.1)}
+      ${number('Storeys','n',count,1,12,1)}${number('Floor height · m','h',3.15,2.8,4.5,.05)}</div>
+    <label class="field"><span>Floor access</span><select id="core-kind">${selectOptions(['Stairs and lift','Stairs only','Lift only'],'Stairs and lift')}</select></label>
+    <p>1 unit = 1 metre. The entrance is 1.45 m wide. Check clearances with a 1.65 m eye height in Walk mode.</p>
+    <div class="modal-buttons">${button('Create new project','generate:'+index,'plus','primary')}</div>`)
+}
+function startConnection(type:string){
+  const f=ground()
+  if(!f||!above(project,f).length){showFloors();toast('Choose a lower floor with another floor above it.');return}
+  if(!allow(f))return
+  isolateFloor=true;isolateRoom=false;cutaway=true;exploded=false
+  layout=viewport?'split':'plan'
+  camera='perspective';viewport?.view(camera,projectCenter())
+  close();setTool('stair',type);render(true)
+  toast('Place the centre on the lower floor. Adjust the footprint in Dimensions.')
+}
+function linkEditor(e:Entity){
+  const source=ancestor(project,e,'floor'),lift=e.type==='elevator'
+  if(!source)return ''
+  const levels=stops(project,e)
+  const options=above(project,source).slice(0,lift?undefined:1)
+  const checks=accessProblems(project,e)
+  return selectField('Connection','type',structures.stair,e.type)+
+    entitySelect(lift?'Highest stop':'Upper landing','meta.targetFloor',options,String(e.meta.targetFloor||options.at(-1)?.id||''))+
+    (!lift?`<div class="field-grid two">${metaNumber(e,'Step count','steps',16)}${metaCheck(e,'Handrail','handrail')}</div>`:'')+
+    navTip(lift?levels.length+' stops · '+length(e.size[1]*e.scale[1])+' travel':'Riser '+length(e.size[1]*e.scale[1]/Number(e.meta.steps??16))+' · Tread '+length(e.size[2]*e.scale[2]/Number(e.meta.steps??16)))+
+    button('Fit rise to floors','refit','layers','wide-button')+
+    (checks.length?'<div class="access-warning">'+checks.map(esc).join('<br>')+'</div>':'')+
+    (lift?'<div class="lift-buttons">'+levels.map(({floor},i)=>button('Ride to '+floor.name,'ride:'+i,'move-up-right')).join('')+'</div>':'')
+}
+function sceneControls(){
+  const items=['Oil palm','Shade tree','Fruit stall','Shrub','Garden bench','Parking bay','Compound wall','Water tank']
+  const site=property()
+  return `<div class="scene-guide">Drag props or buildings to move them. Drag empty ground to orbit. Use the inspector for height, rotation and scale.</div>
+    <div class="section-heading"><span>PLACE IN SCENE</span></div>
+    <div class="asset-grid">${items.map(name=>{const a=assetByName(name)!;return `<button class="asset-tile ${pendingAsset===name?'active':''}" data-asset="${name}"><span style="--asset-tint:${a.color}">${icon(/tree|palm|Shrub/.test(name)?'trees':'box',22)}</span><strong>${name}</strong></button>`}).join('')}</div>
+    ${button('All assets','sidebar-assets','library','wide-button')}
+    <div class="section-heading"><span>WORLD ORIGIN · M</span></div>
+    <div class="field-grid three">${['X','Y','Z'].map(k=>`<label class="field"><span>${k}</span><input type="number" step="any" data-anchor="world${k}" value="${Number(site.meta['world'+k]??0)}"></label>`).join('')}</div>
+    ${navTip('Save scene keeps an editable project. Place Scene JSON in World Builder and keep Scene GLB with the map.')}`
+}
+
 function makeStorey(basement:boolean,copy?:Entity){
   const b=copy?ancestor(project,copy,'building'):currentBuilding()
   if(!allow(b))return
@@ -404,12 +484,24 @@ function makeStorey(basement:boolean,copy?:Entity){
   const elevation=basement?(bottom?.position[1]??0)-3.15:top?top.position[1]+top.size[1]:0
   if(apply(()=>{
     if(copy){
-      const cloned=duplicate(tree(project,copy.id),b.id,[0,elevation-copy.position[1],0])
+      const cloned=duplicate(tree(project,copy.id).filter(e=>e.kind!=='stair'),b.id,[0,elevation-copy.position[1],0])
       const f=cloned.find(v=>v.kind==='floor')!
       f.name=copy.name+' copy';project.entities.push(...cloned);floorId=f.id;selected=f.id
     } else {
       const f=floorEntity(b,basement?'Basement':floors.length?'Level '+floors.length:'Ground floor',elevation)
       project.entities.push(f);floorId=f.id;selected=f.id
+    }
+    if(!basement&&top){
+      // Keep lifts which previously served the entire building at the new roof level.
+      for(const lift of tree(project,b.id).filter(v=>v.type==='elevator'&&v.meta.targetFloor===top.id)){
+        if(isLocked(project,lift))continue
+        lift.meta.targetFloor=floorId;fitLink(project,lift)
+      }
+      const previous=tree(project,b.id).find(v=>v.kind==='stair'&&v.type==='straight'&&v.meta.linked&&v.meta.targetFloor===top.id)
+      if(previous&&!isLocked(project,top)&&!children(project,top.id).some(v=>v.kind==='stair')){
+        const flight=duplicate([previous],top.id)[0]
+        flight.meta.targetFloor=floorId;fitLink(project,flight);project.entities.push(flight)
+      }
     }
     if(!basement) for(const roof of children(project,b.id).filter(e=>e.kind==='roof'))roof.position[1]=elevation+Number(ground()?.meta.ceiling??2.95)
   },'Floor added')){close();viewport?.view('perspective',projectCenter())}
@@ -478,29 +570,34 @@ function handlePick(key:string|null,where:Vec,plan=false){
     if(tool==='move'){
       if(!allow(chosen))return
       const pos=localPoint(project,get(project,chosen.parent),where)
-      apply(()=>{chosen.position=[snap(pos[0]),chosen.position[1],snap(pos[2])];activeTool='select'},'Selection moved')
+      apply(()=>{chosen.position=[mode==='Scene'?pos[0]:snap(pos[0]),chosen.position[1],mode==='Scene'?pos[2]:snap(pos[2])];activeTool='select'},'Selection moved')
       return
     }
-    const place=(placement==='free'&&!plan)?where:[snap(where[0]),where[1],snap(where[2])] as Vec
+    const place=(mode==='Scene'||placement==='free'&&!plan)?where:[snap(where[0]),where[1],snap(where[2])] as Vec
     const roomAtHit=hit?ancestor(project,hit,'room'):undefined
     const floorAtHit=hit?ancestor(project,hit,'floor')??floor:floor
     const room=roomAtHit??(floorAtHit?tree(project,floorAtHit.id).find(e=>{
       if(e.kind!=='room'||!e.polygon)return false
       const local=localPoint(project,e,place);return inPolygon([local[0],local[2]],e.polygon)
     }):undefined)
-    const onSurface=hit?.kind==='asset'&&(['surface','shelf'].includes(placement)||placement==='auto'&&a?.category==='Small objects')
-    const againstWall=placement==='wall'&&hit?.kind==='wall'
-    const outdoor=a?.category==='Exterior'||mode==='Exterior'
+    const onSurface=mode!=='Scene'&&hit?.kind==='asset'&&(['surface','shelf'].includes(placement)||placement==='auto'&&a?.category==='Small objects')
+    const againstWall=mode!=='Scene'&&placement==='wall'&&hit?.kind==='wall'
+    const outdoor=mode==='Scene'||a?.category==='Exterior'||mode==='Exterior'
     const parent=tool==='stair'?floorAtHit:onSurface||againstWall?hit:outdoor?property():room??floorAtHit??property()
     if(!allow(parent))return
     const coord=localPoint(project,parent,place)
     if(onSurface&&hit) coord[1]=placement==='shelf'?Math.max(.15,Math.min(hit.size[1],coord[1])):hit.size[1]
-    else if(placement==='ceiling')coord[1]=Math.max(0,Number(floorAtHit?.meta.ceiling??2.95)-(a?.size[1]??0))
-    else if(!againstWall&&placement!=='free')coord[1]=0
+    else if(mode!=='Scene'&&placement==='ceiling')coord[1]=Math.max(0,Number(floorAtHit?.meta.ceiling??2.95)-(a?.size[1]??0))
+    else if(!againstWall&&(mode==='Scene'||placement!=='free'))coord[1]=0
     if(againstWall)coord[2]=parent.size[2]/2+(a?.size[2]??.1)/2
     apply(()=>{
       let e:Entity
-      if(tool==='stair')e=entity('stair','Stair flight',parent.id,{type:structureType||'straight',position:coord,size:[1.1,floorAtHit?.size[1]??3.15,3.1],color:'#aa9d88',meta:{steps:17,handrail:true,collision:'static'}})
+      if(tool==='stair'&&['straight','elevator'].includes(structureType)&&above(project,parent).length){
+        const lift=structureType==='elevator'
+        e=connector(project,parent,structureType,coord,lift?2.1:1.35,lift?2.25:4.8)
+      }
+      else if(tool==='stair'&&structureType==='elevator')throw Error('Place the lift on a lower storey.')
+      else if(tool==='stair')e=entity('stair','Stair flight',parent.id,{type:structureType||'straight',position:coord,size:[1.1,floorAtHit?.size[1]??3.15,3.1],color:'#aa9d88',meta:{steps:17,handrail:true,collision:'static'}})
       else if(tool==='marker')e=entity('marker',structureType||'Interaction marker',parent.id,{type:slug(structureType||'interaction-marker'),position:coord,size:[.19,.28,.19],color:'#e18b56',meta:{interaction:structureType||'marker'}})
       else if(a)e=assetEntity(a,parent.id,coord)
       else throw Error('Choose an asset from the catalog.')
@@ -603,7 +700,23 @@ function edit(e:Entity,target:HTMLInputElement|HTMLSelectElement){
         for(const opening of children(project,e.id).filter(v=>v.kind==='door'||v.kind==='window'))opening.position[0]*=next/e.size[0]
       }
       e[category][index]=next
+      if(e.kind==='floor'&&index===1&&category==='size'){
+        if(next<2.5)throw Error('Floor height must be at least 2.5 m.')
+        const oldHeight=Number(e.meta.ceiling)+Number(e.meta.slab)
+        const delta=next-oldHeight
+        e.meta.ceiling=next-Number(e.meta.slab)
+        for(const part of children(project,e.id).filter(v=>v.kind==='wall'&&Math.abs(v.size[1]-Number(oldHeight-Number(e.meta.slab)))<.01))part.size[1]+=delta
+        for(const part of tree(project,e.id).filter(v=>v.kind==='room'))part.size[1]=Number(e.meta.ceiling)
+        for(const part of children(project,e.id).filter(v=>v.kind==='slab'&&v.name==='Facade band'))part.position[1]+=delta
+        for(const f of above(project,e))f.position[1]+=delta
+        for(const roof of children(project,e.parent!).filter(v=>v.kind==='roof'))roof.position[1]+=delta
+      }
     }
+    if(e.kind==='stair'&&(['type','meta.targetFloor'].includes(key)||e.meta.linked&&['scale.1','size.1'].includes(key))){
+      if(key==='type')delete e.meta.targetFloor
+      fitLink(project,e)
+    }
+    if(e.kind==='floor'&&['position.1','size.1'].includes(key))refitBuilding(project,e)
   })
 }
 
@@ -617,6 +730,95 @@ async function changes(action:string){
     return
   }
   switch(key){
+    case 'core':showAccess(Number(arg||0));break
+    case 'generate':{
+      const number=(key:string)=>$<HTMLInputElement>('#core-'+key).valueAsNumber
+      const next=accessibleBuilding(Number(arg),number('n'),number('h'),$<HTMLSelectElement>('#core-kind').value,number('w'),number('d'))
+      await save(project);close();mode='Structure';sidebar='tools';category='';search='';useProject(next)
+      toast('Choose a floor to edit it. Use the site plan to see the whole building.');break
+    }
+    case 'connect-stairs':startConnection('straight');break
+    case 'connect-lift':startConnection('elevator');break
+    case 'refit':if(allow(e))apply(()=>fitLink(project,e),'Connection fitted');break
+    case 'test-lift':{
+      const lift=get(project,arg)
+      if(!lift||!viewport)break
+      activeTool='select';selected=arg;floorId=lift.parent??''
+      camera='walk';layout='3d';cutaway=isolateFloor=isolateRoom=exploded=false
+      viewport.view('walk',point(world(project,lift),[0,0,0]))
+      render()
+      await viewport.update(project,{hide:hidden})
+      viewport.ride(arg,0,true)
+      byId('inspector').scrollTop=0
+      toast('Use Ride to in the lift inspector to change floors.')
+      break
+    }
+    case 'ride':{
+      if(!e||!viewport)break
+      if(isolateFloor||isolateRoom||exploded||layout==='plan'){
+        layout='3d';isolateFloor=isolateRoom=exploded=false;render()
+        await viewport.update(project,{cutaway,hide:hidden})
+      }
+      const destination=stops(project,e)[Number(arg)]?.floor
+      if(!destination)throw Error('Reconnect the lift before riding.')
+      viewport.ride(e.id,Number(arg),camera==='walk')
+      if(camera==='walk'){
+        floorId=destination.id
+        render()
+        viewport.renderer.domElement.focus({preventScroll:true})
+      }
+      toast('Lift to '+destination.name)
+      break
+    }
+    case 'walk-in':{
+      const f=floor??project.entities.find(o=>o.kind==='floor')
+      if(!viewport||!f?.polygon)break
+      const door=tree(project,f.id).find(o=>o.kind==='door'&&get(project,o.parent)?.type==='exterior')
+      const b=bounds(f.polygon)
+      let where=point(world(project,f),[b.minX+b.width*.5,0,b.minZ+b.depth*.74])
+      if(door)where=point(world(project,door),[0,0,1.3])
+      camera='walk';layout='3d';cutaway=isolateFloor=isolateRoom=exploded=false
+      viewport.view('walk',where);render(true);break
+    }
+    case 'new-scene':{
+      showModal('New outdoor scene',`<label class="field"><span>Scene name</span><input id="scene-name" value="Kalagun compound"></label>
+        <div class="field-grid two"><label class="field"><span>Width · m</span><input type="number" id="scene-x" value="42"></label>
+        <label class="field"><span>Depth · m</span><input type="number" id="scene-z" value="36"></label></div>
+        <p>Your current project will be saved locally.</p><div class="modal-buttons">${button('Create scene','create-scene','plus','primary')}</div>`)
+      break
+    }
+    case 'create-scene':{
+      const w=$<HTMLInputElement>('#scene-x').valueAsNumber,d=$<HTMLInputElement>('#scene-z').valueAsNumber
+      if(![w,d].every(n=>Number.isFinite(n)&&n>=2&&n<=200))throw Error('Use dimensions between 2 and 200 metres.')
+      const p=initialProject($<HTMLInputElement>('#scene-name').value.trim()||'Kalagun compound')
+      const site=p.entities[0]
+      site.polygon=rect(w,d,-w/2,-d/2);site.size=[w,.15,d]
+      await save(project);close();useProject(p,site.id);startScene();break
+    }
+    case 'scene-add':{
+      const rows=(await list()).filter(v=>v.project.id!==project.id&&v.project.entities.some(b=>b.kind==='building'))
+      showModal('Place a building',`<p>Bring an editable building into this scene. Drag it to its final location.</p>
+        <div class="dialog-options">${styles.map(([name],i)=>button(name,'add-style:'+i,'building-2')).join('')}</div>
+        <div class="section-heading"><span>SAVED PROJECTS</span></div>
+        <div class="dialog-options">${rows.map(r=>button(r.project.name,'add-local:'+r.id,'house')).join('')||'No other saved buildings.'}</div>`)
+      break
+    }
+    case 'add-style':case 'add-local':{
+      const i=Number(arg)
+      const source=key==='add-local'?parseProject((await list()).find(v=>v.id===arg)?.project):
+        accessibleBuilding(i,styles[i][3],3.15,'Stairs and lift',styles[i][1],styles[i][2])
+      if(allow(property())&&apply(()=>{selected=appendBuilding(project,source).id;activeTool='select'},'Drag the new building into place.'))close()
+      break
+    }
+    case 'scene-export':case 'scene-json':{
+      const issues=validate(project).filter(v=>v.severity==='error')
+      if(issues.length){showValidation();return}
+      const snapshot=structuredClone(project),manifest=await sceneManifest(snapshot)
+      if(key==='scene-json')download(slug(snapshot.name)+'.scene.json',JSON.stringify(manifest,null,2),'application/json')
+      else download(manifest.model,await exportGLB(snapshot,'property',undefined,'standard',manifest),'model/gltf-binary')
+      toast('Scene exported in metres');break
+    }
+
     case 'close':close();break
     case 'new':chooseNew();break
     case 'blank':close();useProject(initialProject());setTool('footprint');break
@@ -751,7 +953,7 @@ async function changes(action:string){
       const room=currentRoom();if(!room){toast('Select a starting room first.',true);break}
       showModal('Room connectivity',`<p>From ${esc(room.name)}. Choose a destination.</p><div class="dialog-options">${project.entities.filter(e=>e.kind==='room'&&e!==room).map(v=>button(v.name,'route-to:'+v.id,'route')).join('')}</div><p id="route-result" aria-live="polite"></p>`);break
     }
-    case 'route-to':{const r=currentRoom(), path=r?route(project,r.id,arg):null;byId('route-result').textContent=path?path.map(v=>get(project,v)?.name).join(' → '):'No unlocked doorway route connects these rooms.';break}
+    case 'route-to':{const r=currentRoom(), path=r?route(project,r.id,arg):null;byId('route-result').textContent=path?path.map(v=>get(project,v)?.name).join(' → '):'No unlocked route connects these rooms.';break}
     case 'import':showModal('Import into workspace',`<div class="export-list">${button('Open portable project bundle','pick-project','folder','export-option')}${button('Import World Blueprint footprint','pick-world','grid-2x2','export-option')}${button('Import calibrated GLB asset','pick-glb','box','export-option')}${button('Import character or vehicle reference','pick-ref','footprints','export-option')}</div>`);break
     case 'pick-project':case 'pick-world':case 'pick-glb':case 'pick-ref':
       file.value='';file.accept=/glb|ref/.test(key)?'.glb':'.json';fileAction=key;file.click();break
@@ -760,6 +962,7 @@ async function changes(action:string){
     case 'export-project':download(slug(project.name)+'.kok-project.json',JSON.stringify(project,null,2),'application/json');toast('Project bundle downloaded');break
     case 'export-svg':download(slug(floor?.name??project.name)+'.svg',planSvg(project,{floor:floor?.id,grid,furniture:furnitureSymbols,dimensions:true,showIds:false}),'image/svg+xml');toast('SVG floor plan downloaded');break
     case 'export-json':{
+      if($<HTMLSelectElement>('#scope').value==='property'){await changes('scene-json');break}
       const errors=validate(project).filter(issue=>issue.severity==='error')
       if(errors.length)throw Error('Resolve '+errors.length+' validation errors before exporting.')
       const b=currentBuilding(),profile=$<HTMLSelectElement>('#export-profile').value
@@ -767,6 +970,7 @@ async function changes(action:string){
       download(path+'.kok-building.json',JSON.stringify(blueprint(project,b?.id,{complete:path+'-'+profile+'.glb'}),null,2),'application/json');toast('Validated blueprint downloaded');break
     }
     case 'export-glb':{
+      if($<HTMLSelectElement>('#scope').value==='property'){await changes('scene-export');break}
       const errors=validate(project).filter(issue=>issue.severity==='error')
       if(errors.length)throw Error('Resolve '+errors.length+' validation errors before exporting.')
       const scope=$<HTMLSelectElement>('#scope').value as Scope,profile=$<HTMLSelectElement>('#export-profile').value
@@ -809,7 +1013,7 @@ app.addEventListener('click',async event=>{
   }
   if(control?.dataset.template!==undefined){close();useProject(fromTemplate(Number(control.dataset.template)));toast('Building template opened');return}
   if(control?.dataset.asset){startAsset(control.dataset.asset);return}
-  if(control?.dataset.structure){const [key,type]=control.dataset.structure.split(':');close();setTool(key,type);return}
+  if(control?.dataset.structure){const [key,type]=control.dataset.structure.split(':');close();if(type==='elevator')startConnection(type);else setTool(key,type);return}
   if(control?.dataset.project){
     try{const row=(await list()).find(v=>v.id===control.dataset.project);if(row){close();useProject(parseProject(row.project));toast('Project reopened')}}catch(error){toast((error as Error).message,true)}
     return
@@ -837,6 +1041,11 @@ app.addEventListener('input',event=>{
 })
 app.addEventListener('change',event=>{
   const input=event.target as HTMLInputElement|HTMLSelectElement
+  if(input.dataset.anchor){
+    const key=input.dataset.anchor,value=Number(input.value)
+    if(['worldX','worldY','worldZ'].includes(key)&&Number.isFinite(value)&&allow(property()))apply(()=>{property().meta[key]=value})
+    return
+  }
   if(input.dataset.edit){const e=current();if(e)edit(e,input);return}
   if(input.id==='choose-floor'){
     floorId=input.value;selected=floorId||property().id;isolateRoom=false;isolateFloor=Boolean(floorId);cutaway=isolateFloor;planZoom=1
@@ -878,7 +1087,7 @@ document.addEventListener('keydown',event=>{
   if(modal.open)return
   const target=event.target as HTMLElement
   if(['INPUT','TEXTAREA','SELECT'].includes(target.tagName))return
-  if(event.key==='Escape'){setTool('select');return}
+  if(event.key==='Escape'){if(camera==='walk'){camera='perspective';viewport?.view(camera,projectCenter())}setTool('select');return}
   if(event.key==='Enter'&&draft.length>=2){event.preventDefault();finishDraw();return}
   if(event.key==='/'){event.preventDefault();byId('library-search').focus();return}
   if(event.key==='Delete'){requestDelete(current());return}
@@ -905,10 +1114,11 @@ file.addEventListener('change',async()=>{
       const dimensions=new Box3().setFromObject(gltf.scene).getSize(new Vector3()).toArray().map(v=>Math.max(.01,v)) as Vec
       if(dimensions.some(v=>!Number.isFinite(v)))throw Error('The GLB has no visible geometry.')
       const uri=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(new Blob([buffer],{type:'model/gltf-binary'}))})
-      const parent=currentRoom()??ground()??property()
+      const parent=mode==='Scene'?property():currentRoom()??ground()??property()
       const isReference=fileAction==='pick-ref'
       if(allow(parent)&&apply(()=>{
         const assetId=id(),e=entity('asset',source.name.replace(/\.glb$/i,''),parent.id,{type:'glb',size:dimensions,position:localPoint(project,parent,projectCenter()),meta:{assetId,reference:isReference,category:'Custom',collision:'none'}})
+        if(mode==='Scene')e.position[1]=0
         project.assets[assetId]=uri;project.entities.push(e);selected=e.id
       },isReference?'Reference imported for editor inspection':'GLB imported. Calibrate its size and pivot in the Inspector.'))close()
     }
