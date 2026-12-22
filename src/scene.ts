@@ -1,3 +1,5 @@
+import {kalosStyles,kalosBuilding} from './kalos'
+import {haven} from './haven'
 import { Box3, Vector3 } from 'three'
 import { addOpening, bounds, children, duplicate, edges, entity, floorEntity, makeRoom, makeWall, rect, tree, world, type Project, type Vec } from './model'
 import { assetEntity, assetByName, buildOn, initialProject } from './catalog'
@@ -9,12 +11,16 @@ export const styles=[
   ['Courtyard flats',13,11,3,'#d9b084','#46675c','Residential'],
   ['Neighbourhood clinic',16,12,2,'#e0ede4','#42897f','Health'],
   ['Roadside shops',14,10,2,'#f7ce83','#ad543b','Commercial'],
-  ['Office block',19,13,5,'#dbe1e0','#304654','Commercial']
+  ['Office block',19,13,5,'#dbe1e0','#304654','Commercial'],
+  ...haven, ...kalosStyles
 ] as const
 export function accessibleBuilding(index:number,count:number,rise:number,access:string,width:number,depth:number) {
   if(!styles[index]||![width,depth,count,rise].every(Number.isFinite)||!Number.isInteger(count)||count<1||count>12||
     rise<2.8||rise>4.5||width<10||width>60||depth<10||depth>60)throw Error('Use 1–12 storeys, 2.8–4.5 m rise and sides of 10–60 m.')
+  if(index>=4+haven.length)return kalosBuilding(index-4-haven.length,count,rise,access,width,depth)
   const [name,,,,paint,trim,type]=styles[index]
+  const local=haven[index-4]
+  const split=local ? .61+(index%4)*.018 : .64
   const p=initialProject(name),site=p.entities[0]
   site.polygon=rect(width+10,depth+12,-5,-5);site.size=[width+10,.16,depth+12]
   const outline=rect(width,depth)
@@ -31,7 +37,7 @@ export function accessibleBuilding(index:number,count:number,rise:number,access:
       wall.color=paint;p.entities.push(wall)
       if(!i&&side===2){
         const door=addOpening(wall,'door',width/2,index?'Glass storefront door':'Entry door')
-        door.size=[1.45,2.25,.1];door.meta.slide=!!index;door.meta.locked=false
+        door.size=[1.45,2.25,.1];door.meta.slide=!!index&&!local;door.meta.locked=false
         door.meta.interaction='Building entrance';p.entities.push(door)
       }
       for(const t of [.22,.78]){
@@ -39,9 +45,9 @@ export function accessibleBuilding(index:number,count:number,rise:number,access:
         window.size[0]=index===3?2.95:1.85;window.color=trim;p.entities.push(window)
       }
     }
-    const hall=makeRoom(f,rect(width*.64,depth),i?'Landing':'Entrance hall')
-    const suite=makeRoom(f,rect(width*.36,depth,width*.64),['Apartment','Consulting room','Shop','Office'][index]+' '+(i+1))
-    const divider=makeWall(f.id,[width*.64,0],[width*.64,depth],wallHeight)
+    const hall=makeRoom(f,rect(width*split,depth),i?'Landing':'Entrance hall')
+    const suite=makeRoom(f,rect(width*(1-split),depth,width*split),(local?.[7]??['Apartment','Consulting room','Shop','Office'][index])+' '+(i+1))
+    const divider=makeWall(f.id,[width*split,0],[width*split,depth],wallHeight)
     const door=addOpening(divider,'door',depth*.72);door.size[0]=1.12;door.meta.locked=false
     p.entities.push(hall,suite,divider,door)
     const band=entity('slab','Facade band',f.id,{polygon:rect(width+.25,.21,-.125,depth-.03),size:[width+.25,.16,.21],position:[0,rise-.025,0],color:trim})
@@ -50,7 +56,24 @@ export function accessibleBuilding(index:number,count:number,rise:number,access:
       p.entities.push(item)
       return item
     }
-    if(!i){
+    if(local){
+      const [,,,,,,zone,,primary,secondary,role]=local
+      const residence=zone==='Residential'
+      if(!i){
+        const canopy=add('Canopy',width/2,depth+.64,2.44)
+        canopy.size=[width*(.44+.12*(index%4)),.19,1.43];canopy.color=trim
+        if(role)add('Reception counter',width*.46,depth*.48)
+        if(residence)add('Three-seater couch',width*.43,depth*.51)
+      }else add(residence?'Two-seater couch':'Office desk',width*.45,depth*.48)
+      add(primary,width*.82,depth*.36)
+      add(secondary,width*.82,.82)
+      add(index===19?'Classroom bench':residence?'Coffee table':'Waiting room seating',i ? width*.826 : width*.304,i ? depth*.905 : depth*.84)
+      for(const side of [-1,1]){
+        const col=add('Concrete column',width*(side<0?.04:.96),depth+.14)
+        col.size=[.24,rise,.25];col.color=trim
+      }
+    }
+    if(!i&&!local){
       const canopy=add('Canopy',width/2,depth+.65,2.32)
       canopy.size=[index===2?width*.96:3.8,.22,1.4];canopy.color=trim
       if(index===0)for(const dx of [-1.65,1.65])add('Concrete column',width/2+dx,depth+1).size=[.21,2.38,.21]
@@ -72,7 +95,7 @@ export function accessibleBuilding(index:number,count:number,rise:number,access:
       fin.size=[.19,rise,.33];fin.color=trim
     }
     if(index===1)for(const x of [.26,.73])add('Garden bench',width*x,depth-.62)
-    add(index===0?'Armchair':index===2?'Reception counter':'Office desk',width*.83,depth*.35)
+    if(!local)add(index===0?'Armchair':index===2?'Reception counter':'Office desk',width*.83,depth*.35)
     p.entities.push(band)
   }
   const floors=children(p,building.id).filter(v=>v.kind==='floor')

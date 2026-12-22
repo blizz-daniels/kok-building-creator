@@ -1,4 +1,5 @@
 import {above, accessProblems, connector, fitLink, refitBuilding, stops} from './access'
+import {kalosCampus, kalosStyles} from './kalos'
 import {accessibleBuilding, appendBuilding, sceneManifest, styles} from './scene'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Box3, Vector3 } from 'three'
@@ -141,13 +142,21 @@ function useProject(next:Project,selection?:string) {
   const finishedModel=project.entities.some(e=>e.kind==='building'&&(e.meta.demoRevision===2||e.meta.archetype))
   isolateRoom=false;isolateFloor=!finishedModel;undo=[];redo=[];draft=[];measurement=[];planZoom=1;activeTool='select';collapsed.clear()
   cutaway=!finishedModel;exploded=false;camera='perspective'
-  viewport?.view(camera,projectCenter());render(true);scheduleSave()
+  if(project.entities.filter(e=>e.kind==='building').length>1&&property().meta.district==='Kalos City'){
+    startScene()
+  }else{
+    const b=project.entities.find(e=>e.kind==='building')
+    const large=b&&Math.max(...b.size)>24
+    if(large&&viewport)layout='3d'
+    render(true);viewport?.view(camera,projectCenter(),large?b.size:undefined)
+  }
+  scheduleSave()
 }
 function projectCenter():Vec {
   const floor=ground()
   if(floor?.polygon){
     const b=bounds(floor.polygon)
-    const centerY=cutaway||isolateFloor?.17:Math.min(4,children(project,floor.parent??'').filter(e=>e.kind==='floor').length*1.15)
+    const centerY=cutaway||isolateFloor?.17:Math.max(1,(get(project,floor.parent)?.size[1]??3)*.43)
     return point(world(project,floor),[(b.minX+b.maxX)/2,centerY,(b.minZ+b.maxZ)/2])
   }
   const site=property()
@@ -356,6 +365,7 @@ function chooseNew(){
   const categories=[...new Set(templates.map(t=>t.category))]
   showModal('New building project',`
     <div class="template-picker top-picks"><button data-action="blank"><span>${icon('plus',24)}</span><strong>Blank property</strong><small>Draw your own building footprint</small></button><button data-action="demo"><span>${icon('building-2',24)}</span><strong>Kalagun demo</strong><small>Charles & Reggie’s apartment</small></button></div>
+    <h3>Kalos City • Prologue</h3><div class="template-picker"><button data-action="kalos-campus"><span>${icon('map',22)}</span><strong>Opening district</strong><small>Hotel, car park and tower</small></button>${kalosStyles.map(([name,w,d,n],i)=>`<button data-action="core:${styles.length-kalosStyles.length+i}"><span>${icon('building-2',22)}</span><strong>${esc(name)}</strong><small>${n} floors · ${w} × ${d} m</small></button>`).join('')}</div>
     ${categories.map(category=>`<h3>${category}</h3><div class="template-picker">${templates.map((t,i)=>t.category===category?`<button data-template="${i}"><span>${icon(t.stories>1?'building-2':'house',22)}</span><strong>${esc(t.name)}</strong><small>${t.stories} ${t.stories===1?'floor':'floors'} · ${t.width} × ${t.depth} m</small></button>`:'').join('')}</div>`).join('')}`,true)
 }
 async function projects(){
@@ -422,22 +432,22 @@ function startScene(){
   mode='Scene';sidebar='tools';search='';category='';activeTool='select'
   layout=viewport?'3d':'plan';cutaway=false;isolateFloor=false;isolateRoom=false;exploded=false
   camera='perspective';selected=property().id;floorId=''
-  viewport?.view(camera,projectCenter())
   render(true)
+  viewport?.view(camera,projectCenter(),property().size[0]>40?property().size:undefined)
 }
 function showAccess(index=0){
-  const [,w,d,count]=styles[index]
+  const [,w,d,count]=styles[index],capital=index>=styles.length-kalosStyles.length,park=index===styles.length-kalosStyles.length
   const number=(label:string,key:string,v:number,min:number,max:number,step:number)=>
     `<label class="field"><span>${label}</span><input type="number" id="core-${key}" value="${v}" min="${min}" max="${max}" step="${step}"></label>`
   showModal('Connected building',`
-    <p>Choose a starting layout. Edit rooms, walls and finishes on each floor afterwards.</p>
+    <p>Edit a New Haven or Kalos building floor by floor. ${button('Open Kalos district','kalos-campus','map')}</p>
     <div class="core-choices">${styles.map(([name,width,depth,floors,paint,trim],i)=>`<button data-action="core:${i}" class="${i===index?'chosen':''}">
       <span style="--paint:${paint};--trim:${trim}">${Array.from({length:floors},()=>'<i></i>').join('')}</span>
       <b>${name}</b><small>${width} × ${depth} m</small></button>`).join('')}</div>
-    <div class="field-grid two">${number('Width · m','w',w,10,60,.1)}${number('Depth · m','d',d,10,60,.1)}
+    <div class="field-grid two">${number('Width · m','w',w,park?40:capital?26:10,60,.1)}${number('Depth · m','d',d,park?40:capital?21:10,60,.1)}
       ${number('Storeys','n',count,1,12,1)}${number('Floor height · m','h',3.15,2.8,4.5,.05)}</div>
-    <label class="field"><span>Floor access</span><select id="core-kind">${selectOptions(['Stairs and lift','Stairs only','Lift only'],'Stairs and lift')}</select></label>
-    <p>1 unit = 1 metre. The entrance is 1.45 m wide. Check clearances with a 1.65 m eye height in Walk mode.</p>
+    <label class="field"><span>Floor access</span><select id="core-kind">${selectOptions(['Stairs and lift','Stairs only','Lift only'],index>=4&&!capital?'Stairs only':'Stairs and lift')}</select></label>
+    <p>1 unit = 1 metre. ${park?'Vehicle ramps connect adjacent decks.':'Select a floor to adjust door clearances.'} Check clearances with a 1.65 m eye height in Walk mode.</p>
     <div class="modal-buttons">${button('Create new project','generate:'+index,'plus','primary')}</div>`)
 }
 function startConnection(type:string){
@@ -730,6 +740,9 @@ async function changes(action:string){
     return
   }
   switch(key){
+    case 'kalos-campus':{
+      await save(project);const scene=kalosCampus();close();useProject(scene,scene.entities[0].id);break
+    }
     case 'core':showAccess(Number(arg||0));break
     case 'generate':{
       const number=(key:string)=>$<HTMLInputElement>('#core-'+key).valueAsNumber

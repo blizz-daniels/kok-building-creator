@@ -198,6 +198,8 @@ Garden bench|bench|1.39|.89|.51|8e7652|sit
 Patio umbrella|umbrella|1.96|2.24|1.96|a47556
 Drainage channel|grate|.36|.057|2.98|8d9286
 Driveway|rug|3.1|.04|5.2|9f9e91
+Parked saloon|parked-car|1.82|1.47|4.44|ab4032
+Entrance marquee|marquee|7.4|1.8|.25|233239
 Parking bay|parking|2.55|.025|4.95|a19e8d
 Flower bed|planter|1.24|.38|.64|827856
 Oil palm|palm|4.4|6.6|4.4|54773b

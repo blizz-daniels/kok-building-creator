@@ -57,7 +57,7 @@ export function connections(p:Project, entries=p.entities) {
       for(let i=1;i<levels.length;i++){
         const a=levels[i-1],b=levels[i]
         if(!e.meta.linked&&e.type!=='elevator'){result.push({id:e.id,from:a.floor.id,to:b.floor.id,type:'stair',position:origin});continue}
-        result.push({id:e.id,from:a.floor.id,to:b.floor.id,type:e.type==='elevator'?'elevator':'stair',
+        result.push({id:e.id,from:a.floor.id,to:b.floor.id,type:e.type==='elevator'?'elevator':e.type==='ramp'?'ramp':'stair',
           position:a.landing,arrival:b.landing,stopIndex:i,
           entryRoom:roomAt(p,a.floor,a.landing)?.id,exitRoom:roomAt(p,b.floor,b.landing)?.id})
       }

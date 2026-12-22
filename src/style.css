@@ -267,3 +267,4 @@ dialog::backdrop{background:#1e2d3466;backdrop-filter:blur(2px)}
 .lift-buttons .button{justify-content:flex-start}
 #library-results .wide-button{margin-block:6px}
 @media(max-width:490px){.core-choices button{grid-template-columns:1fr}.core-choices span{display:none}}
+.core-choices{max-height:38dvh;overflow:auto;scrollbar-gutter:stable}.core-choices button{min-height:72px}

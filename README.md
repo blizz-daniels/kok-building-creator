@@ -1,5 +1,15 @@
 # KoK Building Creator
 
+## Kalos City prologue
+
+Open **New building project → Kalos City → Opening district**, or use **Architecture → Connected floors → Open Kalos district**. The creator saves the current project first. Pick a building on the parcel, open Structure and select a floor to work on interiors. Save the scene project to retain the hierarchy and editable furnishings. The three individual templates also appear in Building presets and Add building.
+
+The combined site covers 172 × 88 m. Kalos Grand faces the chauffeur court on the west side. Mega Park occupies the centre and Kala House stands immediately east. The 9-storey hotel has a lobby, dining room and 32 guest suites. The 6-deck car park includes 162 marked bays, alternating ramps and a meeting on P4. The 12-storey corporate building has a public atrium, workspaces and boardrooms. Each default building includes stairs and a lift. For a custom count under four decks, the meeting moves to the highest deck.
+
+Rebuild all three buildings and the scene with `npm run assets:kalos -- output`. Each set has an editable project, a metre-scale GLB and a JSON blueprint or scene manifest. Ramps use the stair entity with subtype ramp and a full-length shaft cut. Parked saloons are static set dressing. The pickup, meeting and ambush markers are for the future mission script. The exports contain no traffic simulator or live ambush sequence.
+
+Run `npm test` for layout, opening, landing and traversal checks. `npm run build` builds the standalone editor. The older starter pack remains separate from the Kalos exports.
+
 A browser-based architectural and furnishing studio for Kings of Kala. Open the editable Kalagun demo to explore Charles and Reggie’s ground-floor apartment, the finished and furnished upper floor and the shared compound. Start from a blank property or one of sixteen editable templates.
 
 ## Connected buildings and scenes

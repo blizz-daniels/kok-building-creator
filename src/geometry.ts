@@ -161,6 +161,10 @@ function stair(build:Build,g:T.Group,e:Entity,m:T.Material) {
   if(e.type==='ramp'){
     const ramp=build.mesh(g,unitBox,m,0,h/2,0,w,.13,Math.hypot(h,d))
     ramp.rotation.x=-Math.atan2(h,d)
+    if(e.meta.linked)for(const side of [-1,1]){
+      const rail=build.mesh(g,unitBox,build.material('#f4a632'),side*(w*.5-.12),h/2+.22,0,.22,.43,Math.hypot(h,d))
+      rail.rotation.x=ramp.rotation.x
+    }
     return
   }
   if(e.type==='ladder'){
@@ -245,6 +249,40 @@ function furniture(build:Build,g:T.Group,e:Entity,m:T.Material) {
     }
   }
   switch(e.type){
+    case 'marquee':{
+      const letters:Record<string,string>={
+        A:'25755',D:'65556',E:'74647',G:'34553',H:'55755',K:'55655',L:'44447',M:'57755',
+        N:'57775',O:'75557',P:'75744',R:'65755',S:'74717',U:'55557'
+      }
+      const word=String(e.meta.inscription||'PARK').slice(0,14)
+      box(0,.5,0,1,1,.88)
+      const step=.92/(4*word.length)
+      for(const [i,char] of [...word].entries()){
+        const glyph=letters[char]
+        if(!glyph)continue
+        for(let r=0;r<5;r++)for(let j=0;j<3;j++){
+          if(Number(glyph[r])&(4>>j))box(-.46+(4*i+j+1)*step,.78-.14*r,.45,step,.142,.13,light)
+        }
+      }
+      break
+    }
+    case 'parked-car':{
+      const tires=build.material('#1e2128'),windows=build.material('#293d48',.27,.32)
+      box(0,.37,0,.93,.42,1)
+      box(0,.59,0,.89,.09,.97)
+      box(0,.78,-.06,.8,.37,.53,windows)
+      box(0,.97,-.06,.82,.055,.5)
+      for(const side of [-1,1]){
+        box(side*.41,.78,-.06,.03,.37,.028)
+        box(side*.34,.49,.502,.19,.12,.012,light)
+        box(side*.34,.49,-.502,.19,.125,.012,build.material('#c52a22'))
+        for(const z of [-.32,.32]){
+          cyl(side*.452,.21,z,.175,.12,.073,tires).rotation.z=Math.PI/2
+          cyl(side*.49,.21,z,.103,.04,.041,metal).rotation.z=Math.PI/2
+        }
+      }
+      break
+    }
     case 'sofa': case 'recliner': sofa();break
     case 'sectional': sofa();box(.31,.32,.29,.36,.37,.45,tone);box(.31,.52,.29,.36,.15,.45);break
     case 'chair':case 'rocker':case 'officechair':case 'stool':case 'bench': {

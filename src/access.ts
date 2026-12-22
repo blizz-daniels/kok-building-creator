@@ -28,7 +28,7 @@ export function fitLink(p:Project,s:Entity){
   s.size[1]=rise
   s.meta.targetFloor=list.at(-1)!.floor.id
   s.meta.steps=Math.max(2,Math.ceil(rise*s.scale[1]/.175))
-  s.meta.interaction=s.type==='elevator'?'Elevator connection':'Stair connection'
+  s.meta.interaction=s.type==='elevator'?'Elevator connection':s.type==='ramp'?'Vehicle ramp':'Stair connection'
   s.meta.collision=s.type==='elevator'?'movable':'static'
   s.meta.proxy='combined'
   s.meta.linked=true
@@ -45,7 +45,7 @@ export function connector(p:Project,f:Entity,type:string,position:Vec,width:numb
 }
 export function opening(p:Project,s:Entity,surface:Entity){
   const lift=s.type==='elevator'
-  const z1=lift?-.5:-.27, z2=lift?.5:.52, half=lift?.5:.56
+  const z1=lift||s.type==='ramp'?-.5:-.27, z2=lift||s.type==='ramp'?.5:.52, half=lift||s.type==='ramp'?.5:.56
   const m=world(p,surface).invert().multiply(world(p,s))
   return [[-half,z1],[half,z1],[half,z2],[-half,z2]].map(([x,z])=>{
     const v=point(m,[x*s.size[0],0,z*s.size[2]])

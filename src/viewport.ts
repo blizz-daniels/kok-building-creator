@@ -124,7 +124,7 @@ export class Viewport {
     }
     // Body clearance and support are sampled on visible geometry, including actual treads.
     const wall=new T.Raycaster(pos.clone().add(new T.Vector3(0,-.5,0)),movement.clone().normalize(),0,.26)
-    if(wall.intersectObject(this.root,true).some(h=>['wall','door','window','asset'].includes(kind(h.object))))return
+    if(wall.intersectObject(this.root,true).some(h=>['wall','door','window','asset','slab'].includes(kind(h.object))))return
     const next=pos.clone().add(movement)
     const down=new T.Raycaster(next.clone(),new T.Vector3(0,-1,0),1.34,1.99)
     const support=down.intersectObject(this.root,true).find(h=>['room','floor','slab','property','stair'].includes(kind(h.object)))
@@ -156,7 +156,7 @@ export class Viewport {
     this.controls=new OrbitControls(this.camera,this.renderer.domElement)
     this.controls.enableDamping=true;this.controls.dampingFactor=.18
     this.controls.maxPolarAngle=Math.PI*.495
-    this.controls.minDistance=.65;this.controls.maxDistance=110
+    this.controls.minDistance=.65;this.controls.maxDistance=425
     this.controls.addEventListener('change',this.invalidate)
     this.controls.target.set(5.5,.25,4.5);this.camera.position.set(21,21,28)
     this.controls.update()
@@ -249,7 +249,7 @@ export class Viewport {
     const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),new T.Vector3())
     if(p)this.onPick?.(null,p.toArray())
   }
-  view(kind:string,position?:Vec){
+  view(kind:string,position?:Vec,extent?:Vec){
     this.rideToken++;this.walkingKeys.clear()
     const from=this.camera
     const useOrtho=['ortho','top','front','rear','left','right'].includes(kind)
@@ -266,7 +266,14 @@ export class Viewport {
       next.position.set(center.x,center.y+1.65,center.z);this.controls.target.set(center.x,center.y+1.58,center.z-.78)
       this.renderer.domElement.focus({preventScroll:true})
     } else {
-      this.controls.target.copy(center);next.position.copy(center).add(new T.Vector3(...(offsets[kind]??offsets.perspective)))
+      const offset=new T.Vector3(...(offsets[kind]??offsets.perspective))
+      if(extent&&kind==='perspective'){
+        const [w,h,d]=extent,scene=w>100
+        const radius=scene?w*.54:Math.max(w,d,h)*.8
+        const dist=radius/Math.tan(T.MathUtils.degToRad(this.perspective.fov/2))/Math.max(.56,Math.min(scene?1.67:1,this.perspective.aspect))
+        offset.set(scene?-.26:.56,scene?.55:.48,1).setLength(Math.min(420,dist))
+      }
+      this.controls.target.copy(center);next.position.copy(center).add(offset)
     }
     this.controls.update();this.invalidate()
   }

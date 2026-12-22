@@ -13,7 +13,7 @@ test('every connected starter supports a traversable room route on all floors',(
     const floors=p.entities.filter(e=>e.kind==='floor')
     const suites=floors.map(f=>children(p,f.id).filter(r=>r.kind==='room')[1])
     assert.ok(route(p,suites[0].id,suites.at(-1)!.id),name)
-    assert.equal(floorOpenings(p,floors.at(-1)!).length,system==='Stairs and lift'?2:1)
+    assert.equal(floorOpenings(p,floors.at(-1)!).length,count===1?0:(system==='Stairs and lift'?2:1)+(name.startsWith('Mega Park')?1:0))
     assert.deepEqual(parseProject(JSON.parse(JSON.stringify(p))),p)
   }
 })
@@ -56,4 +56,22 @@ test('two buildings, outdoor props, doors, lift animations and scene pivot survi
   const g=await model(p,{scope:'building',target:b.id})
   assert.ok(new Box3().setFromObject(g).getSize(new Vector3()).x>16)
   dispose(g)
+})
+
+import {kalosCampus} from '../src/kalos'
+test('Kalos scene keeps the three buildings editable and has a continuous vehicle ramp route',()=>{
+ const campus=kalosCampus()
+ assert.deepEqual(validate(campus),[])
+ const buildings=campus.entities.filter(v=>v.kind==='building')
+ assert.deepEqual(buildings.map(b=>children(campus,b.id).filter(v=>v.kind==='floor').length),[6,9,12])
+ const ramps=campus.entities.filter(v=>v.type==='ramp')
+ assert.equal(ramps.length,5)
+ const levels=children(campus,buildings[0].id).filter(v=>v.kind==='floor')
+ ramps.forEach((r,i)=>{
+   const [low,high]=stops(campus,r)
+   assert.equal(low.floor,levels[i]);assert.equal(high.floor,levels[i+1])
+   assert.ok(floorOpenings(campus,high.floor).some(hole=>Math.abs(hole[2][1]-hole[0][1])>28))
+   if(i)assert.ok(Math.abs(stops(campus,ramps[i-1])[1].landing[2]-low.landing[2])<.01)
+ })
+ assert.ok(campus.entities.some(e=>e.name.includes('Investor meeting')&&e.parent===levels[3].id))
 })

@@ -70,7 +70,18 @@ export function entity(kind: Kind, name: string, parent: string | null, extra: P
   return {id:id(), kind, name, parent, type:kind, position:[0,0,0], rotation:[0,0,0], scale:[1,1,1],
     size:[1,1,1],color:'#c0a888',roughness:.78,metallic:0,meta:{},...extra}
 }
-export const get = (p: Project, key: string | null | undefined) => p.entities.find(e=>e.id===key)
+// Keep lookups cheap on multi-building scenes. Validate cached slots after an edit or a reorder.
+const slots = new WeakMap<Entity[],Map<string,number>>()
+export function get(p:Project,key:string|null|undefined) {
+ if(key==null)return undefined
+ const a=p.entities, i=slots.get(a)?.get(key)
+ if(i!==undefined && a[i]?.id===key)return a[i]
+ const map=new Map<string,number>()
+ for(let n=0;n<a.length;n++)if(!map.has(a[n].id))map.set(a[n].id,n)
+ slots.set(a,map)
+ const j=map.get(key)
+ return j===undefined?undefined:a[j]
+}
 export const children = (p: Project, key: string) => p.entities.filter(e=>e.parent===key)
 export function ancestry(p: Project, e: Entity): Entity[] {
   const chain: Entity[] = []

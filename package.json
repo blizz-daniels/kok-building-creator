@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build && tsx scripts/pack-game-assets.ts",
+    "build": "tsc && vite build && node --import tsx scripts/pack-game-assets.ts",
     "preview": "vite preview",
-    "test": "tsx --test tests/*.test.ts",
-    "assets:export": "tsx scripts/export-game-assets.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "assets:kalos": "node --import tsx scripts/kalos.ts",
+    "assets:haven": "node --import tsx scripts/new-haven.ts",
+    "assets:export": "node --import tsx scripts/export-game-assets.ts"
   },
   "dependencies": {
     "ajv": "8.18.0",
