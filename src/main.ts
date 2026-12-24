@@ -1,3 +1,5 @@
+import { capitalBuilding } from './capital'
+import { capitalTypes } from './capital-types'
 import {above, accessProblems, connector, fitLink, refitBuilding, stops} from './access'
 import {kalosCampus, kalosStyles} from './kalos'
 import {accessibleBuilding, appendBuilding, sceneManifest, styles} from './scene'
@@ -365,6 +367,8 @@ function chooseNew(){
   const categories=[...new Set(templates.map(t=>t.category))]
   showModal('New building project',`
     <div class="template-picker top-picks"><button data-action="blank"><span>${icon('plus',24)}</span><strong>Blank property</strong><small>Draw your own building footprint</small></button><button data-action="demo"><span>${icon('building-2',24)}</span><strong>Kalagun demo</strong><small>Charles & Reggie’s apartment</small></button></div>
+    <h3>Kalos Capital • 300 exterior presets</h3>
+    <div class="template-picker">${capitalTypes.filter((_,i)=>i%25===0).map((k,i)=>`<button data-action="capital-group:${i}"><strong>${k.family}</strong><small>25 buildings</small></button>`).join('')}</div>
     <h3>Kalos City • Prologue</h3><div class="template-picker"><button data-action="kalos-campus"><span>${icon('map',22)}</span><strong>Opening district</strong><small>Hotel, car park and tower</small></button>${kalosStyles.map(([name,w,d,n],i)=>`<button data-action="core:${styles.length-kalosStyles.length+i}"><span>${icon('building-2',22)}</span><strong>${esc(name)}</strong><small>${n} floors · ${w} × ${d} m</small></button>`).join('')}</div>
     ${categories.map(category=>`<h3>${category}</h3><div class="template-picker">${templates.map((t,i)=>t.category===category?`<button data-template="${i}"><span>${icon(t.stories>1?'building-2':'house',22)}</span><strong>${esc(t.name)}</strong><small>${t.stories} ${t.stories===1?'floor':'floors'} · ${t.width} × ${t.depth} m</small></button>`:'').join('')}</div>`).join('')}`,true)
 }
@@ -740,6 +744,16 @@ async function changes(action:string){
     return
   }
   switch(key){
+    case 'capital-group':{
+      const offset=Number(arg)*25
+      showModal(capitalTypes[offset].family,`<div class="template-picker">${capitalTypes.slice(offset,offset+25).map((k,i)=>`<button data-action="capital-type:${offset+i}"><strong>${k.name}</strong><small>${k.id} • ${k.width} × ${k.depth} m • ${k.floors} floors</small></button>`).join('')}</div>`,true)
+      break
+    }
+    case 'capital-type':{
+      await save(project)
+      const next=capitalBuilding(Number(arg))
+      close();useProject(next,next.entities[0].id);break
+    }
     case 'kalos-campus':{
       await save(project);const scene=kalosCampus();close();useProject(scene,scene.entities[0].id);break
     }
